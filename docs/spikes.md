@@ -84,6 +84,7 @@ workspace path must be the resolved path (`/private/tmp/...`, not `/tmp/...`).
 Decision: the `sandbox` backend works as designed. Denied writes surface as permission errors in the
 script, so `ESCAPED` on macOS has to be inferred from those errors rather than from a diverted write.
 
+
 ## S5: copy-on-write cloning
 
 A tree of 100 directories with 100 small files each (39 MB on APFS):
