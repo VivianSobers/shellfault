@@ -34,6 +34,9 @@ pub const Trace = struct {
     calls: []Call,
     warnings: []Warning,
     fault: ?Fault = null,
+    /// Number of boundaries before the top-level EXIT hook ran: the script's own commands, before its
+    /// EXIT handlers. Null when the run did not mark its end.
+    main_end: ?usize = null,
 
     pub fn deinit(self: Trace, gpa: std.mem.Allocator) void {
         for (self.boundaries) |b| {
@@ -98,6 +101,7 @@ pub fn parse(gpa: std.mem.Allocator, text: []const u8) !Trace {
     }
 
     var fault: ?Fault = null;
+    var main_end_raw: ?usize = null;
     var hook_ids: std.ArrayList([]const u8) = .empty;
     defer hook_ids.deinit(gpa);
 
@@ -254,11 +258,18 @@ pub fn parse(gpa: std.mem.Allocator, text: []const u8) !Trace {
                 recordErrorLine(line_no);
                 return error.BadTrace;
             };
+            const depth = field_it.next() orelse {
+                recordErrorLine(line_no);
+                return error.BadTrace;
+            };
             if (id.len == 0 or field_it.next() != null) {
                 recordErrorLine(line_no);
                 return error.BadTrace;
             }
             try hook_ids.append(gpa, id);
+            if (main_end_raw == null and std.mem.eql(u8, depth, "0")) {
+                main_end_raw = boundaries.items.len;
+            }
         } else {
             recordErrorLine(line_no);
             return error.BadTrace;
@@ -266,9 +277,13 @@ pub fn parse(gpa: std.mem.Allocator, text: []const u8) !Trace {
     }
 
     // The end-point hook's own call is a boundary the script never had; drop it.
+    var main_end: ?usize = main_end_raw;
     if (hook_ids.items.len > 0) {
         var kept: usize = 0;
-        for (boundaries.items) |b| {
+        for (boundaries.items, 0..) |b, idx| {
+            if (main_end_raw) |me| {
+                if (idx == me) main_end = kept;
+            }
             var is_hook = false;
             for (hook_ids.items) |hid| {
                 if (std.mem.eql(u8, hid, b.id)) {
@@ -283,6 +298,9 @@ pub fn parse(gpa: std.mem.Allocator, text: []const u8) !Trace {
                 kept += 1;
             }
         }
+        if (main_end_raw) |me| {
+            if (me >= boundaries.items.len) main_end = kept;
+        }
         boundaries.shrinkRetainingCapacity(kept);
     }
 
@@ -291,6 +309,7 @@ pub fn parse(gpa: std.mem.Allocator, text: []const u8) !Trace {
         .calls = try calls.toOwnedSlice(gpa),
         .warnings = try warnings.toOwnedSlice(gpa),
         .fault = fault,
+        .main_end = main_end,
     };
 }
 
@@ -506,11 +525,26 @@ test "end hook boundary is dropped" {
     const sample =
         "B\t1\ts.sh\t1\t\techo 1\n" ++
         "B\t2\ts.sh\t1\t\techo 1\n" ++
-        "E\t2\n" ++
+        "E\t2\t0\n" ++
         "F\tend\tcrash\tTERM\n";
     const tr = try parse(testing.allocator, sample);
     defer tr.deinit(testing.allocator);
     try testing.expectEqual(@as(usize, 1), tr.boundaries.len);
     try testing.expectEqualStrings("1", tr.boundaries[0].id);
     try testing.expectEqualStrings("end", tr.fault.?.id);
+    try testing.expectEqual(@as(?usize, 1), tr.main_end);
+}
+
+test "exit handler boundaries come after the main end" {
+    const sample =
+        "B\t1\ts.sh\t1\t\ttrap x EXIT\n" ++
+        "B\t2\ts.sh\t2\t\techo 2\n" ++
+        "B\t3\ts.sh\t1\t\techo 2\n" ++
+        "E\t3\t0\n" ++
+        "B\t4\ts.sh\t1\t\techo 2\n";
+    const tr = try parse(testing.allocator, sample);
+    defer tr.deinit(testing.allocator);
+    try testing.expectEqual(@as(usize, 3), tr.boundaries.len);
+    try testing.expectEqualStrings("4", tr.boundaries[2].id);
+    try testing.expectEqual(@as(?usize, 2), tr.main_end);
 }

@@ -124,12 +124,13 @@ __sf_fire_crash() {
   kill -s "$__sf_crash_sig" 0
 }
 
-# Runs first in the EXIT trap when the end point is armed, and keeps the exit status. The E record names
-# the boundary the DEBUG trap gave this call, so the engine can drop it from the trace.
+# Runs first in the EXIT trap while the end point is armed, and keeps the exit status. The E record names
+# the boundary the DEBUG trap gave this call, so the engine can drop it, and marks where the script's own
+# commands end and its EXIT handlers begin.
 __sf_exit_hook() {
   local __sf_s=$?
-  eval "printf 'E\\t%s\\n' \"\$__sf_id\" >&\$SF_TRACE_FD 2>/dev/null" || :
-  if [ "$__sf_fired" -eq 0 ] && [ "$BASH_SUBSHELL" -eq 0 ]; then
+  eval "printf 'E\\t%s\\t%s\\n' \"\$__sf_id\" \"\$BASH_SUBSHELL\" >&\$SF_TRACE_FD 2>/dev/null" || :
+  if [ "$__sf_crash_id" = "end" ] && [ "$__sf_fired" -eq 0 ] && [ "$BASH_SUBSHELL" -eq 0 ]; then
     __sf_id="end"
     __sf_fire_crash
   fi
@@ -244,7 +245,7 @@ __sf_trap() {
   fi
 }
 
-if [ "$__sf_crash_id" = "end" ]; then
+if [ "$__sf_crash_id" = "end" ] || [ "${SF_MARK_END:-}" = "1" ]; then
   __sf_end_armed=1
   builtin trap '__sf_exit_hook' EXIT
 fi
