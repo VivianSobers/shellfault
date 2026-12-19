@@ -190,6 +190,64 @@ __sf_def_fail_wrapper() {
   eval "$1() { __sf_fail_call '$1' \"\$@\"; }"
 }
 
+# Records an external command the script runs through command, exec, env, xargs or find -exec. A failure
+# wrapper cannot catch those calls, so the engine lists them instead of failing them.
+__sf_unwrappable() {
+  local __sf_uid="$1"
+  local __sf_via="$2"
+  shift 2
+  local __sf_t=""
+  case "$__sf_via" in
+    command|exec)
+      while [ "$#" -gt 0 ]; do
+        case "$1" in
+          -v|-V) return 0 ;;
+          -a) shift; [ "$#" -gt 0 ] && shift; continue ;;
+          -*) shift; continue ;;
+          *) __sf_t="$1"; break ;;
+        esac
+      done
+      ;;
+    env)
+      while [ "$#" -gt 0 ]; do
+        case "$1" in
+          -u|-C|-S) shift; [ "$#" -gt 0 ] && shift; continue ;;
+          -*|*=*) shift; continue ;;
+          *) __sf_t="$1"; break ;;
+        esac
+      done
+      ;;
+    xargs)
+      while [ "$#" -gt 0 ]; do
+        case "$1" in
+          -I|-n|-P|-L|-s|-d|-E|-a) shift; [ "$#" -gt 0 ] && shift; continue ;;
+          -*) shift; continue ;;
+          *) __sf_t="$1"; break ;;
+        esac
+      done
+      ;;
+    find)
+      while [ "$#" -gt 0 ]; do
+        case "$1" in
+          -exec|-execdir|-ok|-okdir) __sf_t="${2:-}"; break ;;
+        esac
+        shift
+      done
+      ;;
+  esac
+  case "$__sf_t" in
+    ''|*\$*|*\'*|*\"*|*\;*|*\|*|*\&*|*\>*|*\<*) return 0 ;;
+  esac
+  # A builtin, keyword or function behind command or exec is not an external call.
+  case " $__sf_reserved $__sf_builtins " in
+    *" $__sf_t "*) return 0 ;;
+  esac
+  if declare -F "$__sf_t" >/dev/null 2>&1; then
+    return 0
+  fi
+  eval "printf 'U\\t%s\\t%s\\t%s\\n' \"\$__sf_uid\" \"\$__sf_via\" \"\$__sf_t\" >&\$SF_TRACE_FD 2>/dev/null" || :
+}
+
 __sf_trap() {
   if [ "${BASH_SOURCE[1]}" = "$__sf_self" ]; then
     return 0
@@ -264,6 +322,15 @@ __sf_trap() {
     done
   done
 
+  # A command word in plain quotes, such as "/usr/bin/cp", names the same command without them.
+  case "$__sf_word" in
+    \"*\"|\'*\')
+      if [ "${#__sf_word}" -gt 2 ]; then
+        __sf_word="${__sf_word:1:${#__sf_word}-2}" || :
+      fi
+      ;;
+  esac
+
   if [ -n "$__sf_word" ]; then
     case "$__sf_word" in
       *\$*)
@@ -293,6 +360,20 @@ __sf_trap() {
         if [ "$__sf_is_ext" -eq 1 ]; then
           eval "printf 'X\\t%s\\t%s\\n' \"\$__sf_id\" \"\$__sf_word\" >&\$SF_TRACE_FD 2>/dev/null" || :
         fi
+        case "$__sf_word" in
+          command|exec|env|xargs|find)
+            local __sf_noglob=0
+            case "$-" in
+              *f*) __sf_noglob=1 ;;
+            esac
+            set -f
+            # shellcheck disable=SC2086
+            __sf_unwrappable "$__sf_id" $__sf_rem
+            if [ "$__sf_noglob" -eq 0 ]; then
+              set +f
+            fi
+            ;;
+        esac
         ;;
     esac
   fi

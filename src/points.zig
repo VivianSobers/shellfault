@@ -6,6 +6,92 @@ pub const Boundary = trace.Boundary;
 pub const Call = trace.Call;
 pub const Warning = trace.Warning;
 pub const Trace = trace.Trace;
+
+/// Calls to one external command, under every name the script used for it.
+pub const CallGroup = struct {
+    /// The command's name without a directory, which is also the wrapper's name.
+    name: []const u8,
+    /// Names with a directory the script used, such as /bin/cp, in first-use order.
+    paths: []const []const u8,
+    /// The calls in trace order; call k is calls[k-1].
+    calls: []const Call,
+
+    pub fn deinit(self: CallGroup, gpa: std.mem.Allocator) void {
+        gpa.free(self.paths);
+        gpa.free(self.calls);
+    }
+};
+
+pub fn freeGroups(gpa: std.mem.Allocator, groups: []CallGroup) void {
+    for (groups) |g| g.deinit(gpa);
+    gpa.free(groups);
+}
+
+/// A wrapper function can only be defined for a plain name or path.
+pub fn wrappableName(name: []const u8) bool {
+    if (name.len == 0) return false;
+    for (name) |c| {
+        switch (c) {
+            'a'...'z', 'A'...'Z', '0'...'9', '_', '.', '/', '+', '-' => {},
+            else => return false,
+        }
+    }
+    return std.fs.path.basename(name).len > 0;
+}
+
+/// Groups the trace's external calls by command, sorted by name. Calls whose command name is computed
+/// at run time ("?") or cannot be a function name are left out and counted in `skipped`.
+pub fn groupCalls(gpa: std.mem.Allocator, calls: []const Call, skipped: *usize) ![]CallGroup {
+    skipped.* = 0;
+    var names: std.ArrayList([]const u8) = .empty;
+    defer names.deinit(gpa);
+    for (calls) |c| {
+        if (!wrappableName(c.name)) {
+            skipped.* += 1;
+            continue;
+        }
+        const base = std.fs.path.basename(c.name);
+        var found = false;
+        for (names.items) |n| {
+            if (std.mem.eql(u8, n, base)) found = true;
+        }
+        if (!found) try names.append(gpa, base);
+    }
+    std.sort.pdq([]const u8, names.items, {}, struct {
+        fn lt(_: void, a: []const u8, b: []const u8) bool {
+            return std.mem.lessThan(u8, a, b);
+        }
+    }.lt);
+
+    var groups: std.ArrayList(CallGroup) = .empty;
+    errdefer {
+        for (groups.items) |g| g.deinit(gpa);
+        groups.deinit(gpa);
+    }
+    for (names.items) |name| {
+        var paths: std.ArrayList([]const u8) = .empty;
+        errdefer paths.deinit(gpa);
+        var members: std.ArrayList(Call) = .empty;
+        errdefer members.deinit(gpa);
+        for (calls) |c| {
+            if (!wrappableName(c.name) or !std.mem.eql(u8, std.fs.path.basename(c.name), name)) continue;
+            try members.append(gpa, c);
+            if (std.mem.indexOfScalar(u8, c.name, '/') != null) {
+                var dup = false;
+                for (paths.items) |p| {
+                    if (std.mem.eql(u8, p, c.name)) dup = true;
+                }
+                if (!dup) try paths.append(gpa, c.name);
+            }
+        }
+        try groups.append(gpa, .{
+            .name = name,
+            .paths = try paths.toOwnedSlice(gpa),
+            .calls = try members.toOwnedSlice(gpa),
+        });
+    }
+    return groups.toOwnedSlice(gpa);
+}
 pub const stable = trace.stable;
 
 const SourceLine = struct {
@@ -255,4 +341,34 @@ test "splitmix64 matches its reference output" {
     var r = SplitMix64{ .state = 1234567 };
     try testing.expectEqual(@as(u64, 6457827717110365317), r.next());
     try testing.expectEqual(@as(u64, 3203168211198807973), r.next());
+}
+
+test "calls are grouped by command with the paths used" {
+    const calls = [_]Call{
+        .{ .id = "1", .name = "cp" },
+        .{ .id = "2", .name = "/bin/cp" },
+        .{ .id = "3", .name = "?" },
+        .{ .id = "4", .name = "mkdir" },
+        .{ .id = "5", .name = "cp" },
+    };
+    var skipped: usize = 0;
+    const groups = try groupCalls(testing.allocator, &calls, &skipped);
+    defer freeGroups(testing.allocator, groups);
+    try testing.expectEqual(@as(usize, 1), skipped);
+    try testing.expectEqual(@as(usize, 2), groups.len);
+    try testing.expectEqualStrings("cp", groups[0].name);
+    try testing.expectEqual(@as(usize, 3), groups[0].calls.len);
+    try testing.expectEqualStrings("2", groups[0].calls[1].id);
+    try testing.expectEqual(@as(usize, 1), groups[0].paths.len);
+    try testing.expectEqualStrings("/bin/cp", groups[0].paths[0]);
+    try testing.expectEqualStrings("mkdir", groups[1].name);
+}
+
+test "wrappable names" {
+    try testing.expect(wrappableName("cp"));
+    try testing.expect(wrappableName("./bin/fetch"));
+    try testing.expect(wrappableName("python3.12"));
+    try testing.expect(!wrappableName("?"));
+    try testing.expect(!wrappableName("a b"));
+    try testing.expect(!wrappableName("x:y"));
 }

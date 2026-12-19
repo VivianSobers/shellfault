@@ -131,35 +131,52 @@ pub fn printPoints(gpa: Allocator, io: std.Io, b: Baseline) !void {
         try std.Io.File.stdout().writeStreamingAll(io, line);
     }
 
-    var externals = std.StringHashMap(usize).init(gpa);
-    defer externals.deinit();
-
-    for (b.trace.calls) |call| {
-        const gop = try externals.getOrPut(call.name);
-        if (!gop.found_existing) {
-            gop.value_ptr.* = 1;
+    var computed: usize = 0;
+    const groups = try points.groupCalls(gpa, b.trace.calls, &computed);
+    defer points.freeGroups(gpa, groups);
+    for (groups) |g| {
+        const calls_word = if (g.calls.len == 1) "call" else "calls";
+        if (g.paths.len == 0) {
+            const line = try std.fmt.allocPrint(gpa, "external: {s} ({d} {s})\n", .{ g.name, g.calls.len, calls_word });
+            defer gpa.free(line);
+            try std.Io.File.stdout().writeStreamingAll(io, line);
         } else {
+            const also = try std.mem.join(gpa, ", ", g.paths);
+            defer gpa.free(also);
+            const line = try std.fmt.allocPrint(gpa, "external: {s} ({d} {s}, also as {s})\n", .{ g.name, g.calls.len, calls_word, also });
+            defer gpa.free(line);
+            try std.Io.File.stdout().writeStreamingAll(io, line);
+        }
+    }
+    if (computed > 0) {
+        const line = try std.fmt.allocPrint(gpa, "external: {d} {s} with a command name computed at run time, not wrappable\n", .{ computed, if (computed == 1) "call" else "calls" });
+        defer gpa.free(line);
+        try std.Io.File.stdout().writeStreamingAll(io, line);
+    }
+
+    // Calls a wrapper cannot catch, grouped by how they were made.
+    var seen = std.StringHashMap(usize).init(gpa);
+    defer {
+        var kit = seen.keyIterator();
+        while (kit.next()) |k| gpa.free(k.*);
+        seen.deinit();
+    }
+    var order: std.ArrayList([]const u8) = .empty;
+    defer order.deinit(gpa);
+    for (b.trace.unwrappable) |u| {
+        const key = try std.fmt.allocPrint(gpa, "{s} via {s}", .{ u.name, u.via });
+        const gop = try seen.getOrPut(key);
+        if (gop.found_existing) {
+            gpa.free(key);
             gop.value_ptr.* += 1;
+        } else {
+            gop.value_ptr.* = 1;
+            try order.append(gpa, key);
         }
     }
-
-    const ExtEntry = struct { name: []const u8, count: usize };
-    var ext_list: std.ArrayList(ExtEntry) = .empty;
-    defer ext_list.deinit(gpa);
-
-    var it = externals.iterator();
-    while (it.next()) |entry| {
-        try ext_list.append(gpa, .{ .name = entry.key_ptr.*, .count = entry.value_ptr.* });
-    }
-
-    std.sort.pdq(ExtEntry, ext_list.items, {}, struct {
-        fn lessThan(_: void, lhs: ExtEntry, rhs: ExtEntry) bool {
-            return std.mem.lessThan(u8, lhs.name, rhs.name);
-        }
-    }.lessThan);
-
-    for (ext_list.items) |e| {
-        const line = try std.fmt.allocPrint(gpa, "external: {s} ({d} calls)\n", .{ e.name, e.count });
+    for (order.items) |key| {
+        const n = seen.get(key).?;
+        const line = try std.fmt.allocPrint(gpa, "not wrappable: {s} ({d} {s})\n", .{ key, n, if (n == 1) "call" else "calls" });
         defer gpa.free(line);
         try std.Io.File.stdout().writeStreamingAll(io, line);
     }

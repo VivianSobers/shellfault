@@ -14,6 +14,13 @@ pub const Call = struct {
     name: []const u8,
 };
 
+/// An external command run through command, exec, env, xargs or find -exec, which a wrapper cannot catch.
+pub const Unwrappable = struct {
+    id: []const u8,
+    via: []const u8,
+    name: []const u8,
+};
+
 pub const Warning = struct {
     id: []const u8,
     source: []const u8,
@@ -33,6 +40,7 @@ pub const Trace = struct {
     boundaries: []Boundary,
     calls: []Call,
     warnings: []Warning,
+    unwrappable: []Unwrappable = &.{},
     fault: ?Fault = null,
     /// Number of boundaries before the top-level EXIT hook ran: the script's own commands, before its
     /// EXIT handlers. Null when the run did not mark its end.
@@ -45,6 +53,7 @@ pub const Trace = struct {
         gpa.free(self.boundaries);
         gpa.free(self.calls);
         gpa.free(self.warnings);
+        gpa.free(self.unwrappable);
     }
 };
 
@@ -90,8 +99,10 @@ pub fn parse(gpa: std.mem.Allocator, text: []const u8) !Trace {
     var boundaries: std.ArrayList(Boundary) = .empty;
     var calls: std.ArrayList(Call) = .empty;
     var warnings: std.ArrayList(Warning) = .empty;
+    var unwrappable: std.ArrayList(Unwrappable) = .empty;
 
     errdefer {
+        unwrappable.deinit(gpa);
         for (boundaries.items) |b| {
             gpa.free(b.command);
         }
@@ -235,6 +246,24 @@ pub fn parse(gpa: std.mem.Allocator, text: []const u8) !Trace {
                 .line = line_num,
                 .what = what,
             });
+        } else if (std.mem.eql(u8, tag, "U")) {
+            const id = field_it.next() orelse {
+                recordErrorLine(line_no);
+                return error.BadTrace;
+            };
+            const via = field_it.next() orelse {
+                recordErrorLine(line_no);
+                return error.BadTrace;
+            };
+            const name = field_it.next() orelse {
+                recordErrorLine(line_no);
+                return error.BadTrace;
+            };
+            if (id.len == 0 or via.len == 0 or name.len == 0 or field_it.next() != null) {
+                recordErrorLine(line_no);
+                return error.BadTrace;
+            }
+            try unwrappable.append(gpa, .{ .id = id, .via = via, .name = name });
         } else if (std.mem.eql(u8, tag, "F")) {
             const id = field_it.next() orelse {
                 recordErrorLine(line_no);
@@ -302,12 +331,39 @@ pub fn parse(gpa: std.mem.Allocator, text: []const u8) !Trace {
             if (me >= boundaries.items.len) main_end = kept;
         }
         boundaries.shrinkRetainingCapacity(kept);
+
+        // The hook's boundary carries a stale command, so anything recorded for it is not the script's.
+        var kept_calls: usize = 0;
+        for (calls.items) |c| {
+            var is_hook = false;
+            for (hook_ids.items) |hid| {
+                if (std.mem.eql(u8, hid, c.id)) is_hook = true;
+            }
+            if (!is_hook) {
+                calls.items[kept_calls] = c;
+                kept_calls += 1;
+            }
+        }
+        calls.shrinkRetainingCapacity(kept_calls);
+        var kept_u: usize = 0;
+        for (unwrappable.items) |u| {
+            var is_hook = false;
+            for (hook_ids.items) |hid| {
+                if (std.mem.eql(u8, hid, u.id)) is_hook = true;
+            }
+            if (!is_hook) {
+                unwrappable.items[kept_u] = u;
+                kept_u += 1;
+            }
+        }
+        unwrappable.shrinkRetainingCapacity(kept_u);
     }
 
     return Trace{
         .boundaries = try boundaries.toOwnedSlice(gpa),
         .calls = try calls.toOwnedSlice(gpa),
         .warnings = try warnings.toOwnedSlice(gpa),
+        .unwrappable = try unwrappable.toOwnedSlice(gpa),
         .fault = fault,
         .main_end = main_end,
     };
@@ -535,6 +591,19 @@ test "end hook boundary is dropped" {
     try testing.expectEqual(@as(?usize, 1), tr.main_end);
 }
 
+test "calls recorded at the hook boundary are dropped" {
+    const sample =
+        "B\t1\ts.sh\t1\t\t$cmd\n" ++
+        "X\t1\t?\n" ++
+        "B\t2\ts.sh\t1\t\t$cmd\n" ++
+        "X\t2\t?\n" ++
+        "E\t2\t0\n";
+    const tr = try parse(testing.allocator, sample);
+    defer tr.deinit(testing.allocator);
+    try testing.expectEqual(@as(usize, 1), tr.calls.len);
+    try testing.expectEqualStrings("1", tr.calls[0].id);
+}
+
 test "exit handler boundaries come after the main end" {
     const sample =
         "B\t1\ts.sh\t1\t\ttrap x EXIT\n" ++
@@ -547,4 +616,12 @@ test "exit handler boundaries come after the main end" {
     try testing.expectEqual(@as(usize, 3), tr.boundaries.len);
     try testing.expectEqualStrings("4", tr.boundaries[2].id);
     try testing.expectEqual(@as(?usize, 2), tr.main_end);
+}
+
+test "unwrappable record is parsed" {
+    const tr = try parse(testing.allocator, "U\t3\txargs\trm\n");
+    defer tr.deinit(testing.allocator);
+    try testing.expectEqual(@as(usize, 1), tr.unwrappable.len);
+    try testing.expectEqualStrings("xargs", tr.unwrappable[0].via);
+    try testing.expectEqualStrings("rm", tr.unwrappable[0].name);
 }
