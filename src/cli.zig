@@ -1,6 +1,19 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
+pub const Mode = enum {
+    crash,
+    fail,
+    both,
+};
+
+pub const Signal = enum {
+    KILL,
+    TERM,
+    INT,
+    HUP,
+};
+
 pub const RunOptions = struct {
     script: []const u8,
     args: []const []const u8 = &.{},
@@ -8,6 +21,8 @@ pub const RunOptions = struct {
     out: []const u8 = "shellfault-out",
     timeout_s: u32 = 60,
     bash: ?[]const u8 = null,
+    mode: Mode = .crash,
+    signal: Signal = .KILL,
 };
 
 pub const Options = union(enum) {
@@ -15,6 +30,33 @@ pub const Options = union(enum) {
     points: RunOptions,
     run: RunOptions,
 };
+
+fn parseEnumArg(comptime E: type, what: []const u8, text: []const u8) !E {
+    return std.meta.stringToEnum(E, text) orelse {
+        err_msg = std.fmt.bufPrint(&err_msg_buf, "invalid {s}: {s}", .{ what, text }) catch "invalid option value";
+        return error.Usage;
+    };
+}
+
+/// Matches `--name VALUE`, `--name=VALUE` and, when `short` is given, `-x VALUE`. Advances `i` past the
+/// value it consumed.
+fn optValue(argv: []const []const u8, i: *usize, long: []const u8, short: ?[]const u8) !?[]const u8 {
+    const arg = argv[i.*];
+    const is_long = std.mem.eql(u8, arg, long);
+    const is_short = if (short) |s| std.mem.eql(u8, arg, s) else false;
+    if (is_long or is_short) {
+        i.* += 1;
+        if (i.* >= argv.len) {
+            err_msg = std.fmt.bufPrint(&err_msg_buf, "{s} requires an argument", .{long}) catch "option requires an argument";
+            return error.Usage;
+        }
+        return argv[i.*];
+    }
+    if (arg.len > long.len + 1 and std.mem.startsWith(u8, arg, long) and arg[long.len] == '=') {
+        return arg[long.len + 1 ..];
+    }
+    return null;
+}
 
 pub var err_msg_buf: [256]u8 = undefined;
 pub var err_msg: []const u8 = "";
@@ -62,7 +104,7 @@ pub fn parse(gpa: Allocator, argv: []const []const u8) !Options {
             run_opts.fixture = argv[i];
         } else if (std.mem.startsWith(u8, arg, "--fixture=")) {
             run_opts.fixture = arg["--fixture=".len..];
-        } else if (std.mem.eql(u8, arg, "--out")) {
+        } else if (std.mem.eql(u8, arg, "--out") or std.mem.eql(u8, arg, "-o")) {
             i += 1;
             if (i >= argv.len) {
                 err_msg = "--out requires an argument";
@@ -86,6 +128,10 @@ pub fn parse(gpa: Allocator, argv: []const []const u8) !Options {
                 err_msg = "invalid timeout";
                 return error.Usage;
             };
+        } else if (try optValue(argv, &i, "--mode", "-m")) |v| {
+            run_opts.mode = try parseEnumArg(Mode, "mode", v);
+        } else if (try optValue(argv, &i, "--signal", "-s")) |v| {
+            run_opts.signal = try parseEnumArg(Signal, "signal", v);
         } else if (std.mem.eql(u8, arg, "--bash")) {
             i += 1;
             if (i >= argv.len) {
@@ -133,5 +179,17 @@ test "parses run with args after --" {
 
 test "unknown command is usage error" {
     const argv = [_][]const u8{"frobnicate"};
+    try std.testing.expectError(error.Usage, parse(std.testing.allocator, &argv));
+}
+
+test "parses mode and signal" {
+    const argv = [_][]const u8{ "run", "-m", "crash", "--signal=TERM", "s.sh" };
+    const opts = try parse(std.testing.allocator, &argv);
+    try std.testing.expectEqual(Mode.crash, opts.run.mode);
+    try std.testing.expectEqual(Signal.TERM, opts.run.signal);
+}
+
+test "invalid signal is a usage error" {
+    const argv = [_][]const u8{ "run", "--signal", "STOP", "s.sh" };
     try std.testing.expectError(error.Usage, parse(std.testing.allocator, &argv));
 }
