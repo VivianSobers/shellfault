@@ -41,3 +41,21 @@ only_case() {
   [ -z "$(find "${BATS_TEST_TMPDIR}/out" -name cases -print -quit)" ]
   [ -z "$(find "${BATS_TEST_TMPDIR}/out" -path '*/runs/trial-*' -print -quit)" ]
 }
+
+@test "case json records the run and redacts secrets" {
+  MY_API_TOKEN=hunter2-secret DB_PASSWORD=pw-secret PLAIN_VALUE=visible \
+    run sf run --mode crash --out "${BATS_TEST_TMPDIR}/out" "${CORPUS_DIR}/append-twice/buggy.sh"
+  [ "$status" -eq 1 ]
+  local dir
+  dir="$(only_case "${BATS_TEST_TMPDIR}/out")"
+  local json="$dir/case.json"
+  if grep -q 'hunter2-secret' "$json"; then return 1; fi
+  if grep -q 'pw-secret' "$json"; then return 1; fi
+  grep -q '"visible"' "$json"
+  grep -q '"\[redacted\]"' "$json"
+  for key in shellfault_version git_commit bash_path bash_version os kernel mode signal boundary_id seed timeout_s environment; do
+    grep -q "\"$key\"" "$json"
+  done
+  grep -q '"verdict": "DRIFT"' "$json"
+  grep -q '"bash_version": "[0-9]' "$json"
+}
