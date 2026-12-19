@@ -93,3 +93,18 @@ setup() {
   [ "$status" -eq 0 ]
   [[ "$output" == *"findings: 0"* ]]
 }
+
+@test "escape through HOME: a resumed run writes next to its workspace" {
+  run sf run --mode crash --out "${BATS_TEST_TMPDIR}/out" "${CORPUS_DIR}/escape-run-dir/buggy.sh"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"ESCAPED  crash KILL"*"rm .installing"* ]]
+  [[ "$output" == *"wrote <run>/install-notes"* ]]
+  local escaped=("${BATS_TEST_TMPDIR}"/out/session-*/cases/*/escaped.txt)
+  grep -qx 'wrote <run>/install-notes' "${escaped[0]}"
+}
+
+@test "escape through HOME: reporting the resume on stderr passes" {
+  run sf run --mode crash --out "${BATS_TEST_TMPDIR}/out" "${CORPUS_DIR}/escape-run-dir/fixed.sh"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"findings: 0"* ]]
+}
