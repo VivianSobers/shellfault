@@ -149,21 +149,111 @@ pub fn formatCounts(gpa: Allocator, s: Summary) ![]u8 {
     return buf.toOwnedSlice(gpa);
 }
 
-pub fn printTrialLine(out: Out, script: []const u8, number: usize, mode: verdict.Mode, v: verdict.Verdict, what: []const u8, p: Planned) void {
-    _ = number;
-    if (p.boundary) |bd| {
-        out.print("{s: <8} {s} {s: <4} {s: <8} {s}:{d}  {s}\n", .{
-            @tagName(v),
-            @tagName(mode),
-            what,
-            bd.id,
-            displaySource(script, bd.source),
-            bd.line,
-            shortCommand(bd.command, 72),
-        });
-    } else {
-        out.print("{s: <8} {s} {s: <4} {s}\n", .{ @tagName(v), @tagName(mode), what, "end" });
+/// One trial as it is printed and recorded in trials.tsv.
+pub const Row = struct {
+    number: usize,
+    mode: []const u8,
+    verdict: []const u8,
+    /// Signal for crash trials, "<command>#<call>" for failure trials.
+    what: []const u8,
+    /// Boundary ID, "end", or the failure kind.
+    point: []const u8,
+    /// "file:line" of the boundary, or empty.
+    location: []const u8,
+    command: []const u8,
+};
+
+pub fn formatRow(gpa: Allocator, r: Row) ![]u8 {
+    if (r.location.len > 0) {
+        return std.fmt.allocPrint(gpa, "{s: <8} {s} {s: <4} {s: <8} {s}  {s}\n", .{ r.verdict, r.mode, r.what, r.point, r.location, shortCommand(r.command, 72) });
     }
+    return std.fmt.allocPrint(gpa, "{s: <8} {s} {s: <4} {s}\n", .{ r.verdict, r.mode, r.what, r.point });
+}
+
+fn appendEscaped(gpa: Allocator, buf: *std.ArrayList(u8), text: []const u8) !void {
+    for (text) |c| {
+        switch (c) {
+            '\\' => try buf.appendSlice(gpa, "\\\\"),
+            '\t' => try buf.appendSlice(gpa, "\\t"),
+            '\n' => try buf.appendSlice(gpa, "\\n"),
+            '\r' => try buf.appendSlice(gpa, "\\r"),
+            else => try buf.append(gpa, c),
+        }
+    }
+}
+
+/// What `run` printed, kept in the session directory so `report` can print it again: session.tsv holds
+/// the lines in order, with a `rows<TAB>mode` marker where that mode's trial lines go, and trials.tsv
+/// holds one row per trial.
+pub const Recorder = struct {
+    gpa: Allocator,
+    io: std.Io,
+    out: Out,
+    lines: std.ArrayList(u8) = .empty,
+    rows: std.ArrayList(u8) = .empty,
+    session_dir: []const u8,
+
+    pub fn deinit(self: *Recorder) void {
+        self.lines.deinit(self.gpa);
+        self.rows.deinit(self.gpa);
+    }
+
+    pub fn line(self: *Recorder, comptime fmt: []const u8, args: anytype) void {
+        const text = std.fmt.allocPrint(self.gpa, fmt, args) catch return;
+        defer self.gpa.free(text);
+        std.Io.File.stdout().writeStreamingAll(self.io, text) catch {};
+        self.lines.appendSlice(self.gpa, "line\t") catch return;
+        appendEscaped(self.gpa, &self.lines, std.mem.trimEnd(u8, text, "\n")) catch return;
+        self.lines.append(self.gpa, '\n') catch return;
+        self.flush();
+    }
+
+    pub fn rowsHere(self: *Recorder, mode: []const u8) void {
+        self.lines.print(self.gpa, "rows\t{s}\n", .{mode}) catch return;
+        self.flush();
+    }
+
+    pub fn row(self: *Recorder, r: Row) void {
+        const text = formatRow(self.gpa, r) catch return;
+        defer self.gpa.free(text);
+        std.Io.File.stdout().writeStreamingAll(self.io, text) catch {};
+        self.rows.print(self.gpa, "{d}\t{s}\t{s}\t", .{ r.number, r.mode, r.verdict }) catch return;
+        appendEscaped(self.gpa, &self.rows, r.what) catch return;
+        self.rows.append(self.gpa, '\t') catch return;
+        appendEscaped(self.gpa, &self.rows, r.point) catch return;
+        self.rows.append(self.gpa, '\t') catch return;
+        appendEscaped(self.gpa, &self.rows, r.location) catch return;
+        self.rows.append(self.gpa, '\t') catch return;
+        appendEscaped(self.gpa, &self.rows, r.command) catch return;
+        self.rows.append(self.gpa, '\n') catch return;
+        self.flush();
+    }
+
+    /// Rewrites both files, so an interrupted session still has a readable record.
+    fn flush(self: *Recorder) void {
+        var dir = std.Io.Dir.cwd().openDir(self.io, self.session_dir, .{}) catch return;
+        defer dir.close(self.io);
+        dir.writeFile(self.io, .{ .sub_path = "session.tsv", .data = self.lines.items }) catch {};
+        dir.writeFile(self.io, .{ .sub_path = "trials.tsv", .data = self.rows.items }) catch {};
+    }
+};
+
+pub fn rowFor(script: []const u8, number: usize, mode: verdict.Mode, v: verdict.Verdict, what: []const u8, p: Planned, loc_buf: []u8) Row {
+    var r: Row = .{
+        .number = number,
+        .mode = @tagName(mode),
+        .verdict = @tagName(v),
+        .what = what,
+        .point = "end",
+        .location = "",
+        .command = "",
+    };
+    if (p.boundary) |bd| {
+        r.point = bd.id;
+        r.location = std.fmt.bufPrint(loc_buf, "{s}:{d}", .{ displaySource(script, bd.source), bd.line }) catch "";
+        r.command = bd.command;
+    }
+    return r;
 }
 
 /// Facts about the session that every case records.
@@ -361,7 +451,8 @@ pub fn writeCase(
 
 /// Runs a whole session and returns the exit status.
 pub fn run(gpa: Allocator, io: std.Io, opts: cli.RunOptions, b: *session.Baseline) !u8 {
-    const out = Out{ .gpa = gpa, .io = io };
+    var rec = Recorder{ .gpa = gpa, .io = io, .out = .{ .gpa = gpa, .io = io }, .session_dir = b.ctx.session_dir };
+    defer rec.deinit();
     var summary = Summary{};
 
     var rerun_finding = false;
@@ -370,11 +461,11 @@ pub fn run(gpa: Allocator, io: std.Io, opts: cli.RunOptions, b: *session.Baselin
         switch (finding) {
             .failed => |exit| {
                 var buf: [32]u8 = undefined;
-                out.print("RERUN: second run failed ({s})\n", .{exitFinding(exit, &buf)});
+                rec.line("RERUN: second run failed ({s})\n", .{exitFinding(exit, &buf)});
             },
             .changed => |changes| {
-                out.print("RERUN: second run changed the workspace\n", .{});
-                for (changes) |c| out.print("  {s} {s}\n", .{ @tagName(c.what), c.path });
+                rec.line("RERUN: second run changed the workspace\n", .{});
+                for (changes) |c| rec.line("  {s} {s}\n", .{ @tagName(c.what), c.path });
             },
         }
     }
@@ -385,7 +476,7 @@ pub fn run(gpa: Allocator, io: std.Io, opts: cli.RunOptions, b: *session.Baselin
         const gop = try externals.getOrPut(call.name);
         gop.value_ptr.* = if (gop.found_existing) gop.value_ptr.* + 1 else 1;
     }
-    out.print("baseline ok: {d} crash points, {d} external commands\n", .{ b.crash_points.len, externals.count() });
+    rec.line("baseline ok: {d} crash points, {d} external commands\n", .{ b.crash_points.len, externals.count() });
 
     const ref: trial.Reference = .{
         .ctx = &b.ctx,
@@ -407,6 +498,7 @@ pub fn run(gpa: Allocator, io: std.Io, opts: cli.RunOptions, b: *session.Baselin
         const plan = try planCrash(gpa, b, sel, opts.signal);
         defer gpa.free(plan);
 
+        rec.rowsHere("crash");
         var crash_summary = Summary{};
         for (plan) |p| {
             number += 1;
@@ -414,7 +506,8 @@ pub fn run(gpa: Allocator, io: std.Io, opts: cli.RunOptions, b: *session.Baselin
             defer gpa.free(name);
             var outcome = try trial.run(gpa, io, ref, name, p.fault, trial_opts);
             defer outcome.deinit(gpa);
-            printTrialLine(out, b.ctx.abs_script, number, .crash, outcome.verdict, @tagName(opts.signal), p);
+            var loc_buf: [std.Io.Dir.max_path_bytes + 16]u8 = undefined;
+            rec.row(rowFor(b.ctx.abs_script, number, .crash, outcome.verdict, @tagName(opts.signal), p, &loc_buf));
             crash_summary.add(outcome.verdict);
             summary.add(outcome.verdict);
             if (outcome.verdict != .PASS) {
@@ -425,19 +518,19 @@ pub fn run(gpa: Allocator, io: std.Io, opts: cli.RunOptions, b: *session.Baselin
         }
         const counts = try formatCounts(gpa, crash_summary);
         defer gpa.free(counts);
-        out.print("crash: {s}\n", .{counts});
+        rec.line("crash: {s}\n", .{counts});
         if (sel.skipped > 0 or opts.selection != .exhaustive) {
-            out.print("skipped: {d} boundaries {s}, {d} ambiguous\n", .{ sel.skipped, skippedReason(opts.selection), b.ambiguous });
+            rec.line("skipped: {d} boundaries {s}, {d} ambiguous\n", .{ sel.skipped, skippedReason(opts.selection), b.ambiguous });
         } else {
-            out.print("skipped: {d} ambiguous\n", .{b.ambiguous});
+            rec.line("skipped: {d} ambiguous\n", .{b.ambiguous});
         }
     }
 
     const findings = summary.findings + @intFromBool(rerun_finding);
     if (summary.trials - summary.counts[@intFromEnum(verdict.Verdict.PASS)] > 0) {
-        out.print("findings: {d} (cases in {s}/cases)\n", .{ findings, b.ctx.session_dir });
+        rec.line("findings: {d} (cases in {s}/cases)\n", .{ findings, b.ctx.session_dir });
     } else {
-        out.print("findings: {d}\n", .{findings});
+        rec.line("findings: {d}\n", .{findings});
     }
     return if (findings > 0) 1 else 0;
 }
