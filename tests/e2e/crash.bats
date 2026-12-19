@@ -33,3 +33,39 @@ setup() {
   [ "$status" -eq 2 ]
   [[ "$output" == *"invalid mode: sideways"* ]]
 }
+
+@test "exhaustive tries every boundary of a loop line" {
+  mkscript "loop.sh" $'for i in 1 2 3 4; do\n  echo "$i" > "f$i"\ndone'
+  run sf run --mode crash --out "${BATS_TEST_TMPDIR}/out" "${BATS_TEST_TMPDIR}/loop.sh"
+  [ "$status" -eq 0 ]
+  local default_trials
+  default_trials="$(grep -c '^PASS ' <<<"$output")"
+  [[ "$output" == *"boundaries not first or last on their line"* ]]
+
+  run sf run --mode crash --exhaustive --out "${BATS_TEST_TMPDIR}/out" "${BATS_TEST_TMPDIR}/loop.sh"
+  [ "$status" -eq 0 ]
+  local all_trials
+  all_trials="$(grep -c '^PASS ' <<<"$output")"
+  [ "$all_trials" -gt "$default_trials" ]
+}
+
+@test "the same seed samples the same points" {
+  mkscript "loop.sh" $'for i in 1 2 3 4 5 6; do\n  echo "$i" > "f$i"\ndone'
+  run sf run --mode crash --sample 3 --seed 7 --out "${BATS_TEST_TMPDIR}/out" "${BATS_TEST_TMPDIR}/loop.sh"
+  [ "$status" -eq 0 ]
+  local first
+  first="$(grep '^PASS ' <<<"$output")"
+  [[ "$output" == *"boundaries not in the sample"* ]]
+
+  run sf run --mode crash --sample 3 --seed 7 --out "${BATS_TEST_TMPDIR}/out" "${BATS_TEST_TMPDIR}/loop.sh"
+  [ "$status" -eq 0 ]
+  [ "$(grep '^PASS ' <<<"$output")" = "$first" ]
+  # Three sampled boundaries plus the end point.
+  [ "$(grep -c '^PASS ' <<<"$output")" -eq 4 ]
+}
+
+@test "sample without a seed is a usage error" {
+  run sf run --sample 3 "${CORPUS_DIR}/append-twice/fixed.sh"
+  [ "$status" -eq 2 ]
+  [[ "$output" == *"--sample needs --seed"* ]]
+}

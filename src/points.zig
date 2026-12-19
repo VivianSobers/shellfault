@@ -32,6 +32,48 @@ const FirstLast = struct {
     last: usize,
 };
 
+/// splitmix64: a small generator whose output never changes between Zig releases, so a seed picks the
+/// same boundaries everywhere.
+pub const SplitMix64 = struct {
+    state: u64,
+
+    pub fn next(self: *SplitMix64) u64 {
+        self.state +%= 0x9e3779b97f4a7c15;
+        var z = self.state;
+        z = (z ^ (z >> 30)) *% 0xbf58476d1ce4e5b9;
+        z = (z ^ (z >> 27)) *% 0x94d049bb133111eb;
+        return z ^ (z >> 31);
+    }
+
+    /// Uniform in [0, bound) without modulo bias.
+    pub fn below(self: *SplitMix64, bound: u64) u64 {
+        const threshold = (0 -% bound) % bound;
+        while (true) {
+            const r = self.next();
+            if (r >= threshold) return r % bound;
+        }
+    }
+};
+
+/// A reproducible random subset of `n` boundaries, kept in trace order.
+pub fn sample(gpa: std.mem.Allocator, bs: []const Boundary, n: usize, seed: u64) ![]const Boundary {
+    if (n >= bs.len) return gpa.dupe(Boundary, bs);
+    const idx = try gpa.alloc(usize, bs.len);
+    defer gpa.free(idx);
+    for (idx, 0..) |*p, i| p.* = i;
+    var rng = SplitMix64{ .state = seed };
+    // Partial Fisher-Yates: the first n slots end up holding a uniform sample.
+    var i: usize = 0;
+    while (i < n) : (i += 1) {
+        const j = i + @as(usize, @intCast(rng.below(bs.len - i)));
+        std.mem.swap(usize, &idx[i], &idx[j]);
+    }
+    std.sort.pdq(usize, idx[0..n], {}, std.sort.asc(usize));
+    const out = try gpa.alloc(Boundary, n);
+    for (idx[0..n], 0..) |k, o| out[o] = bs[k];
+    return out;
+}
+
 pub fn firstAndLastPerLine(gpa: std.mem.Allocator, bs: []const Boundary) ![]const Boundary {
     if (bs.len == 0) return try gpa.alloc(Boundary, 0);
 
@@ -168,4 +210,49 @@ test "empty boundaries slice" {
     const pts = try firstAndLastPerLine(testing.allocator, &bs);
     defer testing.allocator.free(pts);
     try testing.expectEqual(@as(usize, 0), pts.len);
+}
+
+test "same seed gives the same sample" {
+    var bs: [20]Boundary = undefined;
+    var ids: [20][3]u8 = undefined;
+    for (&bs, 0..) |*b, i| {
+        const id = std.fmt.bufPrint(&ids[i], "{d}", .{i + 1}) catch unreachable;
+        b.* = .{ .id = id, .source = "s.sh", .line = @intCast(i + 1), .funcs = "", .command = "c" };
+    }
+    const a = try sample(testing.allocator, &bs, 5, 42);
+    defer testing.allocator.free(a);
+    const b2 = try sample(testing.allocator, &bs, 5, 42);
+    defer testing.allocator.free(b2);
+    const c = try sample(testing.allocator, &bs, 5, 43);
+    defer testing.allocator.free(c);
+    try testing.expectEqual(@as(usize, 5), a.len);
+    var same_as_other_seed = true;
+    for (a, b2, c) |x, y, z| {
+        try testing.expectEqualStrings(x.id, y.id);
+        if (!std.mem.eql(u8, x.id, z.id)) same_as_other_seed = false;
+    }
+    try testing.expect(!same_as_other_seed);
+    // Kept in trace order.
+    var prev: u32 = 0;
+    for (a) |x| {
+        try testing.expect(x.line > prev);
+        prev = x.line;
+    }
+}
+
+test "sample larger than the list returns all" {
+    const bs = [_]Boundary{
+        .{ .id = "1", .source = "s.sh", .line = 1, .funcs = "", .command = "a" },
+        .{ .id = "2", .source = "s.sh", .line = 2, .funcs = "", .command = "b" },
+    };
+    const a = try sample(testing.allocator, &bs, 9, 1);
+    defer testing.allocator.free(a);
+    try testing.expectEqual(@as(usize, 2), a.len);
+}
+
+test "splitmix64 matches its reference output" {
+    // First outputs for seed 1234567 from the reference implementation.
+    var r = SplitMix64{ .state = 1234567 };
+    try testing.expectEqual(@as(u64, 6457827717110365317), r.next());
+    try testing.expectEqual(@as(u64, 3203168211198807973), r.next());
 }
