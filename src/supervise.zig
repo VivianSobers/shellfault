@@ -11,6 +11,10 @@ pub const Spec = struct {
     stderr_path: []const u8,
     timeout_ms: u32,
     run_id: []const u8,
+    /// File the preload creates when it fires a crash fault. Once it exists, the run gets `grace_ms` to end
+    /// by itself before the whole group is killed, which covers scripts that trap the signal and keep going.
+    fault_marker: ?[]const u8 = null,
+    grace_ms: u32 = 2000,
 };
 
 pub const Exit = union(enum) {
@@ -21,6 +25,8 @@ pub const Exit = union(enum) {
 pub const Result = struct {
     exit: Exit,
     timed_out: bool,
+    /// The fault fired and the group was still alive after the grace period, so it was killed.
+    escalated: bool = false,
     leftovers: u32,
     duration_ms: u64,
 };
@@ -85,14 +91,30 @@ pub fn run(gpa: Allocator, spec: Spec) !Result {
     // Also set the group from the parent, so signalling -pid cannot race the child's own setpgid.
     _ = std.c.setpgid(pid, pid);
 
+    const marker_z: ?[:0]u8 = if (spec.fault_marker) |m| try gpa.dupeSentinel(u8, m, 0) else null;
+    defer if (marker_z) |m| gpa.free(m);
+
     var status: c_int = 0;
     var timed_out = false;
+    var escalated = false;
+    var fired_at_ms: ?u64 = null;
     while (true) {
         const waited = std.c.waitpid(pid, &status, std.posix.W.NOHANG);
         if (waited == pid) break;
         if (waited < 0) return error.WaitpidFailed;
 
-        const elapsed_ms = getMonotonicMs() - start_ms;
+        const now_ms = getMonotonicMs();
+        if (marker_z) |m| {
+            if (fired_at_ms == null and std.c.access(m.ptr, std.c.F_OK) == 0) fired_at_ms = now_ms;
+            if (fired_at_ms) |t| {
+                if (!escalated and now_ms - t >= spec.grace_ms) {
+                    escalated = true;
+                    _ = std.c.kill(-pid, std.c.SIG.KILL);
+                }
+            }
+        }
+
+        const elapsed_ms = now_ms - start_ms;
         if (elapsed_ms >= spec.timeout_ms) {
             timed_out = true;
             break;
@@ -126,6 +148,7 @@ pub fn run(gpa: Allocator, spec: Spec) !Result {
     return Result{
         .exit = decodeExit(status),
         .timed_out = timed_out,
+        .escalated = escalated,
         .leftovers = leftovers,
         .duration_ms = duration_ms,
     };
@@ -700,3 +723,73 @@ test "cleanup leaves another run's processes alone" {
     try std.testing.expect(pidAlive(other_pid));
 }
 
+
+test "fired fault gets a grace period then kill" {
+    const gpa = std.testing.allocator;
+    var env = try initTestEnv(gpa);
+    defer env.deinit();
+
+    var tmp = std.testing.tmpDir(.{});
+    defer tmp.cleanup();
+    const cwd = try tmpDirPath(gpa, &tmp);
+    defer gpa.free(cwd);
+    const out = try makePath(gpa, cwd, "stdout.log");
+    defer gpa.free(out);
+    const err = try makePath(gpa, cwd, "stderr.log");
+    defer gpa.free(err);
+    const marker = try makePath(gpa, cwd, "fault");
+    defer gpa.free(marker);
+
+    // Traps TERM and keeps running after the fault, like a script whose handler does not exit.
+    const spec = Spec{
+        .argv = &[_][]const u8{ "/bin/sh", "-c", "trap 'echo trapped' TERM; : > fault; kill -s TERM $$; while :; do sleep 1; done" },
+        .env = &env,
+        .cwd = cwd,
+        .stdout_path = out,
+        .stderr_path = err,
+        .timeout_ms = 10000,
+        .run_id = "t-grace",
+        .fault_marker = marker,
+        .grace_ms = 300,
+    };
+    const got = try run(gpa, spec);
+    try std.testing.expect(!got.timed_out);
+    try std.testing.expect(got.escalated);
+    try std.testing.expectEqualDeep(Exit{ .signal = 9 }, got.exit);
+    try std.testing.expect(got.duration_ms < 5000);
+    const stdout = try readFileAlloc(gpa, out, 4096);
+    defer gpa.free(stdout);
+    try std.testing.expectEqualStrings("trapped\n", stdout);
+}
+
+test "run that ends within the grace period is not escalated" {
+    const gpa = std.testing.allocator;
+    var env = try initTestEnv(gpa);
+    defer env.deinit();
+
+    var tmp = std.testing.tmpDir(.{});
+    defer tmp.cleanup();
+    const cwd = try tmpDirPath(gpa, &tmp);
+    defer gpa.free(cwd);
+    const out = try makePath(gpa, cwd, "stdout.log");
+    defer gpa.free(out);
+    const err = try makePath(gpa, cwd, "stderr.log");
+    defer gpa.free(err);
+    const marker = try makePath(gpa, cwd, "fault");
+    defer gpa.free(marker);
+
+    const spec = Spec{
+        .argv = &[_][]const u8{ "/bin/sh", "-c", "trap 'exit 5' TERM; : > fault; kill -s TERM $$; sleep 5" },
+        .env = &env,
+        .cwd = cwd,
+        .stdout_path = out,
+        .stderr_path = err,
+        .timeout_ms = 10000,
+        .run_id = "t-grace-ok",
+        .fault_marker = marker,
+        .grace_ms = 3000,
+    };
+    const got = try run(gpa, spec);
+    try std.testing.expect(!got.escalated);
+    try std.testing.expectEqualDeep(Exit{ .code = 5 }, got.exit);
+}
