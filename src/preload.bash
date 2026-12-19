@@ -175,7 +175,11 @@ __sf_fail_call() {
   fi
   __sf_fired=1
   eval "printf 'F\\t%s\\tfail\\t%s\\t%s\\t%s\\t%s\\n' \"\$__sf_id\" \"\$__sf_fail_name\" \"\$__sf_fail_k\" \"\$__sf_fail_kind\" \"\$__sf_fail_status\" >&\$SF_TRACE_FD 2>/dev/null" || :
-  printf 'shellfault: injected failure of %s\n' "$__sf_name" >&2
+  if [ "$__sf_fail_kind" = "after" ]; then
+    command "$__sf_name" "$@"
+  else
+    printf 'shellfault: injected failure of %s\n' "$__sf_name" >&2
+  fi
   return "$__sf_fail_status"
 }
 
