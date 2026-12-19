@@ -104,6 +104,30 @@ test "crash mode verdict table" {
     }
 }
 
+test "failure mode verdict table" {
+    const ok: supervise.Exit = .{ .code = 0 };
+    const failed: supervise.Exit = .{ .code = 1 };
+    const rows = [_]Row{
+        .{ .name = "failure reported, recovery reaches the reference", .in = .{ .mode = .fail, .faulted_exit = failed, .faulted_changes = 2 }, .want = .PASS },
+        .{ .name = "failure handled, state still right", .in = .{ .mode = .fail, .faulted_exit = ok }, .want = .PASS },
+        .{ .name = "exit 0 with the wrong state", .in = .{ .mode = .fail, .faulted_exit = ok, .faulted_changes = 1 }, .want = .SILENT },
+        .{ .name = "silent even when recovery repairs it", .in = .{ .mode = .fail, .faulted_exit = ok, .faulted_changes = 1, .recovered_changes = 0 }, .want = .SILENT },
+        .{ .name = "silent wins over stuck", .in = .{ .mode = .fail, .faulted_exit = ok, .faulted_changes = 1, .recovery_exit = failed }, .want = .SILENT },
+        .{ .name = "reported failure, stuck recovery", .in = .{ .mode = .fail, .faulted_exit = failed, .faulted_changes = 1, .recovery_exit = failed }, .want = .STUCK },
+        .{ .name = "reported failure, drifting recovery", .in = .{ .mode = .fail, .faulted_exit = failed, .recovered_changes = 1 }, .want = .DRIFT },
+        .{ .name = "optional call is not judged", .in = .{ .mode = .fail, .faulted_exit = ok, .faulted_changes = 1, .optional = true }, .want = .PASS },
+        .{ .name = "optional call still needs recovery", .in = .{ .mode = .fail, .faulted_exit = ok, .faulted_changes = 1, .optional = true, .recovered_changes = 1 }, .want = .DRIFT },
+        .{ .name = "failure never injected", .in = .{ .mode = .fail, .faulted_exit = ok, .fired = false }, .want = .DIVERGED },
+    };
+    for (rows) |row| {
+        const got = classify(row.in);
+        if (got != row.want) {
+            std.debug.print("row \"{s}\": want {s}, got {s}\n", .{ row.name, @tagName(row.want), @tagName(got) });
+            return error.TestUnexpectedResult;
+        }
+    }
+}
+
 test "findings and inconclusive verdicts" {
     try testing.expect(Verdict.STUCK.isFinding());
     try testing.expect(Verdict.DRIFT.isFinding());

@@ -36,3 +36,14 @@ setup() {
   [ "$status" -eq 0 ]
   [[ "$output" == *"PASS     fail  cp#1"* ]]
 }
+
+@test "an ignored failure that leaves the wrong state is silent" {
+  mkscript "ignore.sh" $'cp /dev/null copied || true\necho ok > status'
+  run sf run --mode fail --out "${BATS_TEST_TMPDIR}/out" "${BATS_TEST_TMPDIR}/ignore.sh"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"SILENT   fail  cp#1"* ]]
+  local cases=("${BATS_TEST_TMPDIR}"/out/session-*/cases/*)
+  [ "$(basename "${cases[0]}")" = "0001-fail-cp_1-before" ]
+  grep -q '"verdict": "SILENT"' "${cases[0]}/case.json"
+  grep -q '"command": "cp"' "${cases[0]}/case.json"
+}
