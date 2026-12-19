@@ -2,6 +2,7 @@ const std = @import("std");
 pub const cli = @import("cli.zig");
 pub const lua = @import("lua.zig");
 pub const session = @import("session.zig");
+pub const engine = @import("engine.zig");
 
 test {
     _ = cli;
@@ -15,6 +16,7 @@ test {
     _ = @import("verdict.zig");
     _ = @import("diverge.zig");
     _ = @import("trial.zig");
+    _ = engine;
 }
 
 pub fn main(init: std.process.Init) u8 {
@@ -85,47 +87,10 @@ pub fn main(init: std.process.Init) u8 {
             };
             defer b.deinit(init.gpa);
 
-            if (b.rerun) |finding| {
-                switch (finding) {
-                    .failed => |exit| {
-                        const line = switch (exit) {
-                            .code => |c| std.fmt.allocPrint(init.gpa, "RERUN: second run failed (exit {d})\n", .{c}) catch return 2,
-                            .signal => |s| std.fmt.allocPrint(init.gpa, "RERUN: second run failed (signal {d})\n", .{s}) catch return 2,
-                        };
-                        defer init.gpa.free(line);
-                        std.Io.File.stdout().writeStreamingAll(init.io, line) catch {};
-                        return 1;
-                    },
-                    .changed => |changes| {
-                        std.Io.File.stdout().writeStreamingAll(init.io, "RERUN: second run changed the workspace\n") catch {};
-                        for (changes) |c| {
-                            const line = std.fmt.allocPrint(init.gpa, "  {s} {s}\n", .{ @tagName(c.what), c.path }) catch continue;
-                            defer init.gpa.free(line);
-                            std.Io.File.stdout().writeStreamingAll(init.io, line) catch {};
-                        }
-                        return 1;
-                    },
-                }
-            }
-
-            var externals = std.StringHashMap(usize).init(init.gpa);
-            defer externals.deinit();
-            for (b.trace.calls) |call| {
-                const gop = externals.getOrPut(call.name) catch continue;
-                if (!gop.found_existing) {
-                    gop.value_ptr.* = 1;
-                } else {
-                    gop.value_ptr.* += 1;
-                }
-            }
-
-            const line = std.fmt.allocPrint(init.gpa, "baseline ok: {d} crash points, {d} external commands\n", .{
-                b.crash_points.len,
-                externals.count(),
-            }) catch return 2;
-            defer init.gpa.free(line);
-            std.Io.File.stdout().writeStreamingAll(init.io, line) catch {};
-            return 0;
+            return engine.run(init.gpa, init.io, run_opts, &b) catch |err| {
+                reportSetupError(init.gpa, init.io, err, run_opts);
+                return 2;
+            };
         },
     }
 }
