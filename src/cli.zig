@@ -37,6 +37,21 @@ pub const RunOptions = struct {
     image: ?[]const u8 = null,
     /// Run as root without containment.
     unsafe: bool = false,
+    /// Trials run at the same time.
+    jobs: usize = 1,
+    format: Format = .text,
+};
+
+pub const Format = enum {
+    text,
+    tap,
+    junit,
+    json,
+};
+
+pub const ReportOptions = struct {
+    dir: []const u8,
+    format: Format = .text,
 };
 
 var allow_buf: [64][]const u8 = undefined;
@@ -76,7 +91,7 @@ pub const Options = union(enum) {
     points: RunOptions,
     run: RunOptions,
     replay: ReplayOptions,
-    report: []const u8,
+    report: ReportOptions,
 };
 
 fn parseReplay(argv: []const []const u8) !Options {
@@ -110,11 +125,21 @@ fn parseReplay(argv: []const []const u8) !Options {
 }
 
 fn parseReport(argv: []const []const u8) !Options {
-    if (argv.len != 2 or std.mem.startsWith(u8, argv[1], "-")) {
-        err_msg = "usage: shellfault report DIR";
-        return error.Usage;
+    var dir: ?[]const u8 = null;
+    var format: Format = .text;
+    var i: usize = 1;
+    while (i < argv.len) : (i += 1) {
+        if (try optValue(argv, &i, "--format", null)) |v| {
+            format = try parseEnumArg(Format, "format", v);
+        } else if (std.mem.startsWith(u8, argv[i], "-") or dir != null) {
+            err_msg = "usage: shellfault report [--format FORMAT] DIR";
+            return error.Usage;
+        } else dir = argv[i];
     }
-    return .{ .report = argv[1] };
+    return .{ .report = .{ .dir = dir orelse {
+        err_msg = "usage: shellfault report [--format FORMAT] DIR";
+        return error.Usage;
+    }, .format = format } };
 }
 
 fn parseEnumArg(comptime E: type, what: []const u8, text: []const u8) !E {
@@ -236,6 +261,14 @@ pub fn parse(gpa: Allocator, argv: []const []const u8) !Options {
             run_opts.contain = try parseEnumArg(Contain, "containment backend", v);
         } else if (try optValue(argv, &i, "--image", null)) |v| {
             run_opts.image = v;
+        } else if (try optValue(argv, &i, "--jobs", "-j")) |v| {
+            run_opts.jobs = std.fmt.parseInt(usize, v, 10) catch 0;
+            if (run_opts.jobs == 0) {
+                err_msg = "invalid number of jobs";
+                return error.Usage;
+            }
+        } else if (try optValue(argv, &i, "--format", null)) |v| {
+            run_opts.format = try parseEnumArg(Format, "format", v);
         } else if (std.mem.eql(u8, arg, "--unsafe")) {
             run_opts.unsafe = true;
         } else if (std.mem.eql(u8, arg, "--keep")) {

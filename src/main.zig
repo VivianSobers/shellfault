@@ -1,4 +1,5 @@
 const std = @import("std");
+const build_options = @import("build_options");
 pub const cli = @import("cli.zig");
 pub const lua = @import("lua.zig");
 pub const session = @import("session.zig");
@@ -28,6 +29,7 @@ test {
     _ = @import("state.zig");
     _ = @import("stubs.zig");
     _ = @import("contain.zig");
+    _ = @import("formats.zig");
 }
 
 /// Loads `-f FILE`, or `./shellfault.lua` when it exists, and fills in the script from it. Returns null
@@ -82,8 +84,8 @@ pub fn main(init: std.process.Init) u8 {
 
     switch (opts) {
         .replay => |r| return runReplay(init.gpa, init.io, r),
-        .report => |dir| {
-            return report.run(init.gpa, init.io, dir) catch |err| {
+        .report => |r| {
+            return report.run(init.gpa, init.io, r.dir, r.format) catch |err| {
                 const line = std.fmt.allocPrint(init.gpa, "shellfault: report failed: {s}{s}{s}\n", .{
                     @errorName(err),
                     if (report.err_detail.len > 0) ": " else "",
@@ -95,7 +97,7 @@ pub fn main(init: std.process.Init) u8 {
             };
         },
         .version => {
-            std.Io.File.stdout().writeStreamingAll(init.io, "shellfault 0.0.0 (Lua 5.4.8)\n") catch {};
+            std.Io.File.stdout().writeStreamingAll(init.io, "shellfault " ++ build_options.version ++ " (Lua 5.4.8)\n") catch {};
             return 0;
         },
         .points => |opts_in| {

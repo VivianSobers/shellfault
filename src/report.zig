@@ -4,6 +4,8 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 const trace = @import("trace.zig");
 const engine = @import("engine.zig");
+const formats = @import("formats.zig");
+const cli = @import("cli.zig");
 
 pub var err_detail: []const u8 = "";
 var err_buf: [512]u8 = undefined;
@@ -48,9 +50,10 @@ pub fn findSession(gpa: Allocator, io: std.Io, dir: []const u8) ![]u8 {
 }
 
 /// Prints the report and returns the exit status the run had: 1 with findings, 0 without.
-pub fn run(gpa: Allocator, io: std.Io, dir: []const u8) !u8 {
+pub fn run(gpa: Allocator, io: std.Io, dir: []const u8, format: cli.Format) !u8 {
     const session_dir = try findSession(gpa, io, dir);
     defer gpa.free(session_dir);
+    if (format != .text) return printFormatted(gpa, io, session_dir, format);
     const lines = readIn(gpa, io, session_dir, "session.tsv") catch return failWith("cannot read session.tsv in {s}", .{session_dir});
     defer gpa.free(lines);
     const rows = readIn(gpa, io, session_dir, "trials.tsv") catch try gpa.dupe(u8, "");
@@ -80,6 +83,22 @@ pub fn run(gpa: Allocator, io: std.Io, dir: []const u8) !u8 {
     return if (findings > 0) 1 else 0;
 }
 
+/// Prints a session as TAP, JUnit or JSON and returns its exit status.
+pub fn printFormatted(gpa: Allocator, io: std.Io, session_dir: []const u8, format: cli.Format) !u8 {
+    var s = formats.load(gpa, io, session_dir) catch return failWith("cannot read the session in {s}", .{session_dir});
+    defer s.deinit();
+    const f: formats.Format = switch (format) {
+        .text => .text,
+        .tap => .tap,
+        .junit => .junit,
+        .json => .json,
+    };
+    const text = try formats.render(gpa, f, s);
+    defer gpa.free(text);
+    std.Io.File.stdout().writeStreamingAll(io, text) catch {};
+    return if (s.findings > 0) 1 else 0;
+}
+
 fn printRows(gpa: Allocator, io: std.Io, rows: []const u8, mode: []const u8) !void {
     var it = std.mem.splitScalar(u8, rows, '\n');
     while (it.next()) |raw| {
@@ -97,6 +116,8 @@ fn printRows(gpa: Allocator, io: std.Io, rows: []const u8, mode: []const u8) !vo
         defer gpa.free(location);
         const command = try trace.unescapeCommand(gpa, f.next() orelse "");
         defer gpa.free(command);
+        const escapes = try trace.unescapeCommand(gpa, f.next() orelse "");
+        defer gpa.free(escapes);
         const text = try engine.formatRow(gpa, .{
             .number = std.fmt.parseInt(usize, number_s, 10) catch 0,
             .mode = row_mode,
@@ -108,5 +129,6 @@ fn printRows(gpa: Allocator, io: std.Io, rows: []const u8, mode: []const u8) !vo
         });
         defer gpa.free(text);
         std.Io.File.stdout().writeStreamingAll(io, text) catch {};
+        engine.printEscapeLines(gpa, io, escapes);
     }
 }

@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "shellfault report",
+  "description": "What `shellfault run --format json` and `shellfault report --format json` print for one session.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["shellfault_version", "session", "script", "contain", "findings", "rerun", "reference_escaped", "trials"],
+  "properties": {
+    "shellfault_version": { "type": "string", "description": "Version of shellfault that ran the session." },
+    "session": { "type": "string", "description": "Absolute path of the session directory." },
+    "script": { "type": "string", "description": "Absolute path of the script." },
+    "contain": { "type": "string", "enum": ["none", "unshare", "container", "sandbox"], "description": "Containment backend the runs used." },
+    "findings": { "type": "integer", "description": "Number of findings; the exit status is 1 when it is above 0." },
+    "rerun": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["finding", "message", "changes"],
+      "properties": {
+        "finding": { "type": "boolean", "description": "A second run over a finished state failed or changed it." },
+        "message": { "type": ["string", "null"], "description": "What the rerun check found, or null." },
+        "changes": { "type": "array", "items": { "type": "string" }, "description": "Paths it changed, as \"content path\" lines." }
+      }
+    },
+    "reference_escaped": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "What the reference run wrote or removed outside its workspace, as \"wrote /path\" or \"removed /path\"."
+    },
+    "trials": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["number", "mode", "verdict", "finding", "what", "point", "location", "command", "escaped", "case"],
+        "properties": {
+          "number": { "type": "integer", "description": "Trial number, also the start of its case directory name." },
+          "mode": { "type": "string", "enum": ["crash", "fail"] },
+          "verdict": { "type": "string", "enum": ["PASS", "SILENT", "STUCK", "DRIFT", "DOUBLE", "ESCAPED", "DIVERGED", "TIMEOUT"] },
+          "finding": { "type": "boolean", "description": "The verdict is a finding." },
+          "what": { "type": "string", "description": "The signal for crash trials, command#call for failure trials." },
+          "point": { "type": "string", "description": "Boundary ID or \"end\" for crash trials, the failure kind for failure trials." },
+          "location": { "type": ["string", "null"], "description": "file:line of the boundary." },
+          "command": { "type": ["string", "null"], "description": "The command at the boundary." },
+          "escaped": { "type": "array", "items": { "type": "string" }, "description": "Paths written or removed outside the workspace." },
+          "case": { "type": ["string", "null"], "description": "Case directory relative to the session, for trials that did not pass." }
+        }
+      }
+    }
+  }
+}
