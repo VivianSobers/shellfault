@@ -126,10 +126,13 @@ __sf_fire_crash() {
 
 # Runs first in the EXIT trap while the end point is armed, and keeps the exit status. The E record names
 # the boundary the DEBUG trap gave this call, so the engine can drop it, and marks where the script's own
-# commands end and its EXIT handlers begin.
+# commands end and its EXIT handlers begin. After a fault has fired, the run is exiting from inside the
+# preload, where the DEBUG trap records nothing, so there is no such boundary and no E record.
 __sf_exit_hook() {
   local __sf_s=$?
-  eval "printf 'E\\t%s\\t%s\\n' \"\$__sf_id\" \"\$BASH_SUBSHELL\" >&\$SF_TRACE_FD 2>/dev/null" || :
+  if [ "$__sf_fired" -eq 0 ]; then
+    eval "printf 'E\\t%s\\t%s\\n' \"\$__sf_id\" \"\$BASH_SUBSHELL\" >&\$SF_TRACE_FD 2>/dev/null" || :
+  fi
   if [ "$__sf_crash_id" = "end" ] && [ "$__sf_fired" -eq 0 ] && [ "$BASH_SUBSHELL" -eq 0 ]; then
     __sf_id="end"
     __sf_fire_crash
