@@ -406,7 +406,8 @@ pub fn superviseContained(
             var scratch: std.ArrayList(contain.Escape) = .empty;
             defer scratch.deinit(gpa);
             const out = escapes_out orelse &scratch;
-            contain.finishContainer(gpa, io, ctx.contain, spec.run_id, out);
+            const mounts = [_][]const u8{ ctx.session_dir, std.fs.path.dirname(ctx.abs_script) orelse "/" };
+            contain.finishContainer(gpa, io, ctx.contain, spec.run_id, &mounts, out);
             if (escapes_out == null) for (scratch.items) |e| gpa.free(e.path);
         },
         else => {},

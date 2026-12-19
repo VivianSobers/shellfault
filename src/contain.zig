@@ -431,8 +431,8 @@ fn findOnPath(gpa: Allocator, name: []const u8) !?[]u8 {
     var it = std.mem.tokenizeScalar(u8, path, ':');
     while (it.next()) |dir| {
         const full = try std.fs.path.joinZ(gpa, &.{ dir, name });
-        if (std.c.access(full.ptr, std.c.X_OK) == 0) return full[0 .. full.len];
-        gpa.free(full);
+        defer gpa.free(full);
+        if (std.c.access(full.ptr, std.c.X_OK) == 0) return try gpa.dupe(u8, full);
     }
     return null;
 }
@@ -603,9 +603,23 @@ pub fn containerName(gpa: Allocator, run_name: []const u8) ![]u8 {
     return name;
 }
 
+/// Paths `docker diff` lists that the engine made, not the script: the mount points, the directories
+/// created to hold them, what is inside them, and the init process that --init adds.
+pub fn containerNoise(path: []const u8, mounts: []const []const u8) bool {
+    for ([_][]const u8{ "/sbin/docker-init", "/usr/sbin/docker-init", "/run/podman-init", "/dev/init" }) |p| {
+        if (std.mem.eql(u8, path, p)) return true;
+    }
+    for (mounts) |m| {
+        // An ancestor of the mount point, the mount point, or a path below it.
+        if (std.mem.startsWith(u8, m, path) and (m.len == path.len or m[path.len] == '/')) return true;
+        if (std.mem.startsWith(u8, path, m) and (path.len == m.len or path[m.len] == '/')) return true;
+    }
+    return false;
+}
+
 /// After a container run: lists what it added or removed outside the mounted session (from `docker diff`)
 /// and removes the container, which also stops one left running by a timeout.
-pub fn finishContainer(gpa: Allocator, io: std.Io, plan: Plan, run_name: []const u8, out: *std.ArrayList(Escape)) void {
+pub fn finishContainer(gpa: Allocator, io: std.Io, plan: Plan, run_name: []const u8, mounts: []const []const u8, out: *std.ArrayList(Escape)) void {
     if (plan.backend != .container) return;
     const name = containerName(gpa, run_name) catch return;
     defer gpa.free(name);
@@ -619,6 +633,7 @@ pub fn finishContainer(gpa: Allocator, io: std.Io, plan: Plan, run_name: []const
             const path = line[2..];
             const removed = line[0] == 'D';
             if (line[0] != 'A' and !removed) continue;
+            if (containerNoise(path, mounts)) continue;
             out.append(gpa, .{ .path = gpa.dupe(u8, path) catch continue, .removed = removed }) catch {};
         }
     }
@@ -666,6 +681,17 @@ test "sandbox profile denies writes outside the run and the network" {
         \\(deny network*)
         \\
     , text);
+}
+
+test "container noise is left out of escapes" {
+    const mounts = [_][]const u8{ "/tmp/a/session", "/work/scripts" };
+    try testing.expect(containerNoise("/tmp", &mounts));
+    try testing.expect(containerNoise("/tmp/a", &mounts));
+    try testing.expect(containerNoise("/tmp/a/session/runs/x", &mounts));
+    try testing.expect(containerNoise("/usr/sbin/docker-init", &mounts));
+    try testing.expect(!containerNoise("/tmp/scratch", &mounts));
+    try testing.expect(!containerNoise("/tmp/a/sessionx", &mounts));
+    try testing.expect(!containerNoise("/etc/app.conf", &mounts));
 }
 
 test "container names keep only allowed characters" {
