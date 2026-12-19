@@ -45,3 +45,16 @@ setup() {
   [ "$status" -eq 0 ]
   [[ "$output" == *"findings: 0"* ]]
 }
+
+@test "unchecked download: a failed fetch installs an empty file silently" {
+  run sf run --mode fail --fixture "${CORPUS_DIR}/unchecked-download/fixture" --out "${BATS_TEST_TMPDIR}/out" "${CORPUS_DIR}/unchecked-download/buggy.sh"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"SILENT   fail  fetch#1"* ]]
+}
+
+@test "unchecked download: a checked fetch passes" {
+  run sf run --mode fail --fixture "${CORPUS_DIR}/unchecked-download/fixture" --out "${BATS_TEST_TMPDIR}/out" "${CORPUS_DIR}/unchecked-download/fixed.sh"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"PASS     fail  fetch#1"* ]]
+  [[ "$output" == *"findings: 0"* ]]
+}
