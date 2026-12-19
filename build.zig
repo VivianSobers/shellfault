@@ -77,6 +77,12 @@ pub fn build(b: *std.Build) void {
     translate_c.addIncludePath(lua_src_path);
     const c_mod = translate_c.createModule();
 
+    // Recorded in case files, so a shared case says which build produced it.
+    const build_options = b.addOptions();
+    build_options.addOption([]const u8, "version", "0.0.0");
+    const commit = b.option([]const u8, "commit", "git commit to record in case files") orelse gitCommit(b);
+    build_options.addOption([]const u8, "commit", commit);
+
     const exe_mod = b.createModule(.{
         .root_source_file = b.path("src/main.zig"),
         .target = target,
@@ -84,6 +90,7 @@ pub fn build(b: *std.Build) void {
     });
     exe_mod.linkLibrary(lua_lib);
     exe_mod.addImport("c", c_mod);
+    exe_mod.addOptions("build_options", build_options);
 
     const exe = b.addExecutable(.{
         .name = "shellfault",
@@ -98,6 +105,7 @@ pub fn build(b: *std.Build) void {
     });
     test_mod.linkLibrary(lua_lib);
     test_mod.addImport("c", c_mod);
+    test_mod.addOptions("build_options", build_options);
 
     const unit_tests = b.addTest(.{
         .root_module = test_mod,
@@ -116,4 +124,11 @@ pub fn build(b: *std.Build) void {
     bats_cmd.setCwd(b.path("."));
     bats_cmd.step.dependOn(b.getInstallStep());
     e2e_step.dependOn(&bats_cmd.step);
+}
+
+/// The checked-out commit, or "unknown" outside a git checkout (for example in a Nix build).
+fn gitCommit(b: *std.Build) []const u8 {
+    var code: u8 = 0;
+    const out = b.runAllowFail(&.{ "git", "rev-parse", "--short=12", "HEAD" }, &code, .ignore) catch return "unknown";
+    return std.mem.trim(u8, out, " \r\n");
 }

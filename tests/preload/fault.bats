@@ -80,7 +80,7 @@ run_faulted() {
     rm -f "$WORK/out"
     run_faulted "$bash_bin" "$script" "crash:3:TERM" || true
     [ "$(tr '\n' ' ' < "$WORK/out")" = "1 cleanup " ]
-    ! grep -q $'^E\t' "$TEST_CTL/trace.log"
+    if grep -q $'^E\t' "$TEST_CTL/trace.log"; then return 1; fi
   done
 }
 
@@ -178,7 +178,7 @@ run_faulted() {
     local status=0
     run_faulted "$bash_bin" "$script" "" || status=$?
     [ "$status" -eq 4 ]
-    ! grep -q $'^F\t' "$TEST_CTL/trace.log"
+    if grep -q $'^F\t' "$TEST_CTL/trace.log"; then return 1; fi
     [ ! -e "$TEST_CTL/fault" ]
   done
 }
