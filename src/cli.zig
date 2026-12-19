@@ -27,6 +27,12 @@ pub const RunOptions = struct {
     sample_n: usize = 0,
     seed: ?u64 = null,
     keep: bool = false,
+    fail_kind: FailKind = .before,
+};
+
+pub const FailKind = enum {
+    before,
+    after,
 };
 
 pub const Selection = enum {
@@ -195,6 +201,8 @@ pub fn parse(gpa: Allocator, argv: []const []const u8) !Options {
             };
         } else if (try optValue(argv, &i, "--mode", "-m")) |v| {
             run_opts.mode = try parseEnumArg(Mode, "mode", v);
+        } else if (try optValue(argv, &i, "--fail-kind", null)) |v| {
+            run_opts.fail_kind = try parseEnumArg(FailKind, "failure kind", v);
         } else if (std.mem.eql(u8, arg, "--keep")) {
             run_opts.keep = true;
         } else if (std.mem.eql(u8, arg, "--exhaustive")) {

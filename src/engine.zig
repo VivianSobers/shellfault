@@ -81,6 +81,18 @@ pub fn selectCrashPoints(gpa: Allocator, b: *const session.Baseline, opts: cli.R
     return .{ .boundaries = chosen, .skipped = b.stable.len - chosen.len };
 }
 
+fn plural(n: usize, one: []const u8, many: []const u8) []const u8 {
+    return if (n == 1) one else many;
+}
+
+fn skippedCallReason(sel: cli.Selection) []const u8 {
+    return switch (sel) {
+        .default => "not first or last of their command on their line",
+        .exhaustive => "",
+        .sample => "not in the sample",
+    };
+}
+
 fn skippedReason(sel: cli.Selection) []const u8 {
     return switch (sel) {
         .default => "not first or last on their line",
@@ -105,6 +117,124 @@ pub fn planCrash(gpa: Allocator, b: *const session.Baseline, sel: Selection, sig
         });
     }
     return plan.toOwnedSlice(gpa);
+}
+
+/// Failure trials to try, one per selected call, with the groups the plan's slices point into.
+pub const FailPlan = struct {
+    planned: []Planned,
+    groups: []points.CallGroup,
+    skipped: usize,
+    ambiguous: usize,
+
+    pub fn deinit(self: FailPlan, gpa: Allocator) void {
+        gpa.free(self.planned);
+        points.freeGroups(gpa, self.groups);
+    }
+};
+
+const Candidate = struct {
+    group: usize,
+    call: u32,
+    boundary: trace.Boundary,
+    /// Position of the call in the reference trace, so trials run in the order the calls ran.
+    order: usize,
+};
+
+fn callOrder(calls: []const trace.Call, c: trace.Call) usize {
+    for (calls, 0..) |x, i| {
+        if (x.id.ptr == c.id.ptr and x.name.ptr == c.name.ptr) return i;
+    }
+    return calls.len;
+}
+
+pub fn planFail(gpa: Allocator, b: *const session.Baseline, opts: cli.RunOptions) !FailPlan {
+    var computed: usize = 0;
+    const groups = try points.groupCalls(gpa, b.trace.calls, &computed);
+    errdefer points.freeGroups(gpa, groups);
+
+    var stable_map = std.StringHashMap(trace.Boundary).init(gpa);
+    defer stable_map.deinit();
+    for (b.stable) |bd| try stable_map.put(bd.id, bd);
+
+    // A call can only be judged when its boundary is stable in both reference runs.
+    var cands: std.ArrayList(Candidate) = .empty;
+    defer cands.deinit(gpa);
+    var ambiguous: usize = 0;
+    for (groups, 0..) |g, gi| {
+        for (g.calls, 0..) |c, k| {
+            const bd = stable_map.get(c.id) orelse {
+                ambiguous += 1;
+                continue;
+            };
+            try cands.append(gpa, .{ .group = gi, .call = @intCast(k + 1), .boundary = bd, .order = callOrder(b.trace.calls, c) });
+        }
+    }
+
+    var chosen: std.ArrayList(Candidate) = .empty;
+    defer chosen.deinit(gpa);
+    switch (opts.selection) {
+        .exhaustive => try chosen.appendSlice(gpa, cands.items),
+        .default => {
+            // First and last call of each command on each source line.
+            for (cands.items, 0..) |cnd, i| {
+                var first = true;
+                var last = true;
+                for (cands.items, 0..) |other, j| {
+                    if (other.group != cnd.group or other.boundary.line != cnd.boundary.line or
+                        !std.mem.eql(u8, other.boundary.source, cnd.boundary.source)) continue;
+                    if (j < i) first = false;
+                    if (j > i) last = false;
+                }
+                if (first or last) try chosen.append(gpa, cnd);
+            }
+        },
+        .sample => {
+            const n = @min(opts.sample_n, cands.items.len);
+            const idx = try gpa.alloc(usize, cands.items.len);
+            defer gpa.free(idx);
+            for (idx, 0..) |*p, i| p.* = i;
+            var rng = points.SplitMix64{ .state = opts.seed.? };
+            var i: usize = 0;
+            while (i < n) : (i += 1) {
+                const j = i + @as(usize, @intCast(rng.below(cands.items.len - i)));
+                std.mem.swap(usize, &idx[i], &idx[j]);
+            }
+            std.sort.pdq(usize, idx[0..n], {}, std.sort.asc(usize));
+            for (idx[0..n]) |k| try chosen.append(gpa, cands.items[k]);
+        },
+    }
+
+    std.sort.pdq(Candidate, chosen.items, {}, struct {
+        fn lt(_: void, a: Candidate, c: Candidate) bool {
+            return a.order < c.order;
+        }
+    }.lt);
+
+    var planned: std.ArrayList(Planned) = .empty;
+    errdefer planned.deinit(gpa);
+    for (chosen.items) |cnd| {
+        const g = groups[cnd.group];
+        try planned.append(gpa, .{
+            .fault = .{ .fail = .{
+                .name = g.name,
+                .call = cnd.call,
+                .kind = switch (opts.fail_kind) {
+                    .before => .before,
+                    .after => .after,
+                },
+                .status = 1,
+                .paths = g.paths,
+                .expected_id = cnd.boundary.id,
+            } },
+            .boundary = cnd.boundary,
+        });
+    }
+    return .{
+        .planned = try planned.toOwnedSlice(gpa),
+        .groups = groups,
+        .skipped = cands.items.len - chosen.items.len,
+        .ambiguous = ambiguous + computed,
+    };
 }
 
 pub fn exitFinding(e: supervise.Exit, buf: []u8) []const u8 {
@@ -165,9 +295,9 @@ pub const Row = struct {
 
 pub fn formatRow(gpa: Allocator, r: Row) ![]u8 {
     if (r.location.len > 0) {
-        return std.fmt.allocPrint(gpa, "{s: <8} {s} {s: <4} {s: <8} {s}  {s}\n", .{ r.verdict, r.mode, r.what, r.point, r.location, shortCommand(r.command, 72) });
+        return std.fmt.allocPrint(gpa, "{s: <8} {s: <5} {s: <8} {s: <6} {s}  {s}\n", .{ r.verdict, r.mode, r.what, r.point, r.location, shortCommand(r.command, 72) });
     }
-    return std.fmt.allocPrint(gpa, "{s: <8} {s} {s: <4} {s}\n", .{ r.verdict, r.mode, r.what, r.point });
+    return std.fmt.allocPrint(gpa, "{s: <8} {s: <5} {s: <8} {s}\n", .{ r.verdict, r.mode, r.what, r.point });
 }
 
 fn appendEscaped(gpa: Allocator, buf: *std.ArrayList(u8), text: []const u8) !void {
@@ -520,10 +650,47 @@ pub fn run(gpa: Allocator, io: std.Io, opts: cli.RunOptions, b: *session.Baselin
         defer gpa.free(counts);
         rec.line("crash: {s}\n", .{counts});
         if (sel.skipped > 0 or opts.selection != .exhaustive) {
-            rec.line("skipped: {d} boundaries {s}, {d} ambiguous\n", .{ sel.skipped, skippedReason(opts.selection), b.ambiguous });
+            rec.line("skipped: {d} {s} {s}, {d} ambiguous\n", .{ sel.skipped, plural(sel.skipped, "boundary", "boundaries"), skippedReason(opts.selection), b.ambiguous });
         } else {
             rec.line("skipped: {d} ambiguous\n", .{b.ambiguous});
         }
+    }
+
+    if (opts.mode == .fail or opts.mode == .both) {
+        const fp = try planFail(gpa, b, opts);
+        defer fp.deinit(gpa);
+
+        rec.rowsHere("fail");
+        var fail_summary = Summary{};
+        for (fp.planned) |p| {
+            number += 1;
+            const name = try std.fmt.allocPrint(gpa, "trial-{d:0>4}", .{number});
+            defer gpa.free(name);
+            var outcome = try trial.run(gpa, io, ref, name, p.fault, trial_opts);
+            defer outcome.deinit(gpa);
+            var what_buf: [256]u8 = undefined;
+            const what = std.fmt.bufPrint(&what_buf, "{s}#{d}", .{ p.fault.fail.name, p.fault.fail.call }) catch p.fault.fail.name;
+            var loc_buf: [std.Io.Dir.max_path_bytes + 16]u8 = undefined;
+            rec.row(rowFor(b.ctx.abs_script, number, .fail, outcome.verdict, what, p, &loc_buf));
+            fail_summary.add(outcome.verdict);
+            summary.add(outcome.verdict);
+            if (outcome.verdict != .PASS) {
+                const case_dir = try writeCase(gpa, io, opts, b, &cc, number, p, &outcome, trial_opts.grace_ms);
+                gpa.free(case_dir);
+            }
+            std.Io.Dir.cwd().deleteTree(io, outcome.root) catch {};
+        }
+        const counts = try formatCounts(gpa, fail_summary);
+        defer gpa.free(counts);
+        rec.line("fail ({s}): {s}\n", .{ @tagName(opts.fail_kind), counts });
+        if (fp.skipped > 0 or opts.selection != .exhaustive) {
+            rec.line("skipped: {d} {s} {s}, {d} ambiguous\n", .{ fp.skipped, plural(fp.skipped, "call", "calls"), skippedCallReason(opts.selection), fp.ambiguous });
+        } else {
+            rec.line("skipped: {d} ambiguous calls\n", .{fp.ambiguous});
+        }
+        const unwrappable = try session.unwrappableLines(gpa, b.trace);
+        defer session.freeLines(gpa, unwrappable);
+        for (unwrappable) |l| rec.line("{s}", .{l});
     }
 
     const findings = summary.findings + @intFromBool(rerun_finding);
