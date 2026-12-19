@@ -182,3 +182,56 @@ run_faulted() {
     [ ! -e "$TEST_CTL/fault" ]
   done
 }
+
+@test "failure before: the chosen call does not run and returns its status" {
+  local script="$BATS_TEST_TMPDIR/script.sh"
+  mkscript "$script" \
+    "touch one" \
+    "touch two || echo \"touch failed with \$?\" >> out" \
+    "x=\$(touch three; echo \$?)" \
+    "echo \"sub status \$x\" >> out"
+
+  for bash_bin in $(get_bashes); do
+    rm -f "$WORK"/one "$WORK"/two "$WORK"/three "$WORK/out"
+    local status=0
+    run_faulted "$bash_bin" "$script" "fail:touch:2:before:7:" || status=$?
+    [ "$status" -eq 0 ]
+    [ -e "$WORK/one" ]
+    [ ! -e "$WORK/two" ]
+    [ -e "$WORK/three" ]
+    [ "$(tr '\n' ' ' < "$WORK/out")" = "touch failed with 7 sub status 0 " ]
+    grep -q $'^F\t2\tfail\ttouch\t2\tbefore\t7$' "$TEST_CTL/trace.log"
+  done
+}
+
+@test "failure counts calls made inside command substitutions" {
+  local script="$BATS_TEST_TMPDIR/script.sh"
+  mkscript "$script" \
+    "touch one" \
+    "x=\$(touch two; echo \$?)" \
+    "echo \"\$x\" > out"
+
+  for bash_bin in $(get_bashes); do
+    rm -f "$WORK"/one "$WORK"/two "$WORK/out"
+    run_faulted "$bash_bin" "$script" "fail:touch:2:before:1:" || true
+    [ -e "$WORK/one" ]
+    [ ! -e "$WORK/two" ]
+    [ "$(cat "$WORK/out")" = "1" ]
+  done
+}
+
+@test "failure covers calls by absolute path" {
+  local touch_path
+  touch_path="$(command -v touch)"
+  local script="$BATS_TEST_TMPDIR/script.sh"
+  mkscript "$script" \
+    "\"$touch_path\" one" \
+    "touch two"
+
+  for bash_bin in $(get_bashes); do
+    rm -f "$WORK"/one "$WORK"/two
+    run_faulted "$bash_bin" "$script" "fail:touch:1:before:1:$touch_path" || true
+    [ ! -e "$WORK/one" ]
+    [ -e "$WORK/two" ]
+  done
+}

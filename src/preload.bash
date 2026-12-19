@@ -19,11 +19,29 @@ __sf_crash_sig=""
 __sf_fired=0
 __sf_end_armed=0
 __sf_user_exit=""
+__sf_fail_name=""
+__sf_fail_k=0
+__sf_fail_kind=""
+__sf_fail_status=1
+__sf_fail_paths=""
 case "${SF_FAULT:-}" in
   crash:*:*)
     __sf_crash_sig="${SF_FAULT##*:}"
     __sf_crash_id="${SF_FAULT#crash:}"
     __sf_crash_id="${__sf_crash_id%:*}"
+    ;;
+  fail:*:*:*:*:*)
+    # fail:<name>:<call>:<before|after>:<status>:<path>,<path>...
+    __sf_rest="${SF_FAULT#fail:}"
+    __sf_fail_name="${__sf_rest%%:*}"
+    __sf_rest="${__sf_rest#*:}"
+    __sf_fail_k="${__sf_rest%%:*}"
+    __sf_rest="${__sf_rest#*:}"
+    __sf_fail_kind="${__sf_rest%%:*}"
+    __sf_rest="${__sf_rest#*:}"
+    __sf_fail_status="${__sf_rest%%:*}"
+    __sf_fail_paths="${__sf_rest#*:}"
+    unset __sf_rest
     ;;
 esac
 
@@ -140,6 +158,34 @@ __sf_exit_hook() {
   return "$__sf_s"
 }
 
+# Stands in for the target command during a failure trial. Calls are counted in a file, so calls made in
+# subshells count too; call k fails, every other call runs the real command.
+__sf_fail_call() {
+  local __sf_name="$1"
+  shift
+  local __sf_n=0
+  if [ -f "$SF_CTL/fail-count" ]; then
+    read -r __sf_n < "$SF_CTL/fail-count" || __sf_n=0
+  fi
+  __sf_n=$((__sf_n + 1))
+  printf '%s\n' "$__sf_n" 2>/dev/null >| "$SF_CTL/fail-count" || :
+  if [ "$__sf_n" -ne "$__sf_fail_k" ]; then
+    command "$__sf_name" "$@"
+    return
+  fi
+  __sf_fired=1
+  eval "printf 'F\\t%s\\tfail\\t%s\\t%s\\t%s\\t%s\\n' \"\$__sf_id\" \"\$__sf_fail_name\" \"\$__sf_fail_k\" \"\$__sf_fail_kind\" \"\$__sf_fail_status\" >&\$SF_TRACE_FD 2>/dev/null" || :
+  printf 'shellfault: injected failure of %s\n' "$__sf_name" >&2
+  return "$__sf_fail_status"
+}
+
+__sf_def_fail_wrapper() {
+  case "$1" in
+    ''|*[!A-Za-z0-9_./+-]*) return 0 ;;
+  esac
+  eval "$1() { __sf_fail_call '$1' \"\$@\"; }"
+}
+
 __sf_trap() {
   if [ "${BASH_SOURCE[1]}" = "$__sf_self" ]; then
     return 0
@@ -247,6 +293,19 @@ __sf_trap() {
     esac
   fi
 }
+
+if [ -n "$__sf_fail_name" ]; then
+  __sf_def_fail_wrapper "$__sf_fail_name"
+  __sf_p="$__sf_fail_paths"
+  while [ -n "$__sf_p" ]; do
+    __sf_def_fail_wrapper "${__sf_p%%,*}"
+    case "$__sf_p" in
+      *,*) __sf_p="${__sf_p#*,}" ;;
+      *) __sf_p="" ;;
+    esac
+  done
+  unset __sf_p
+fi
 
 if [ "$__sf_crash_id" = "end" ] || [ "${SF_MARK_END:-}" = "1" ]; then
   __sf_end_armed=1
