@@ -80,6 +80,7 @@ run_faulted() {
     rm -f "$WORK/out"
     run_faulted "$bash_bin" "$script" "crash:3:TERM" || true
     [ "$(tr '\n' ' ' < "$WORK/out")" = "1 cleanup " ]
+    ! grep -q $'^E\t' "$TEST_CTL/trace.log"
   done
 }
 
@@ -147,6 +148,22 @@ run_faulted() {
     run_faulted "$bash_bin" "$script" "crash:99:KILL" || status=$?
     [ "$status" -eq 3 ]
     [ "$(tr '\n' ' ' < "$WORK/out")" = "second " ]
+  done
+}
+
+@test "marking the end records where the EXIT handlers start" {
+  local script="$BATS_TEST_TMPDIR/script.sh"
+  mkscript "$script" \
+    "trap 'echo bye >> out' EXIT" \
+    "echo 1 >> out"
+
+  for bash_bin in $(get_bashes); do
+    rm -f "$WORK/out"
+    local status=0
+    SF_MARK_END=1 run_faulted "$bash_bin" "$script" "" || status=$?
+    [ "$status" -eq 0 ]
+    [ "$(tr '\n' ' ' < "$WORK/out")" = "1 bye " ]
+    grep -q $'^E\t3\t0$' "$TEST_CTL/trace.log"
   done
 }
 

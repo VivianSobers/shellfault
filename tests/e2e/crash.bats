@@ -69,3 +69,15 @@ setup() {
   [ "$status" -eq 2 ]
   [[ "$output" == *"--sample needs --seed"* ]]
 }
+
+@test "TERM finds a cleanup that only handles INT" {
+  run sf run --mode crash -s TERM --out "${BATS_TEST_TMPDIR}/out" "${CORPUS_DIR}/cleanup-int-only/buggy.sh"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"STUCK    crash TERM"* ]]
+}
+
+@test "TERM passes a cleanup on EXIT" {
+  run sf run --mode crash -s TERM --out "${BATS_TEST_TMPDIR}/out" "${CORPUS_DIR}/cleanup-int-only/fixed.sh"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"findings: 0"* ]]
+}
