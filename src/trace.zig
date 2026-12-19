@@ -21,10 +21,19 @@ pub const Warning = struct {
     what: []const u8,
 };
 
+/// A fault the preload fired: `F <id> crash <signal>` or `F <id> fail <name> <call> <kind> <status>`.
+pub const Fault = struct {
+    id: []const u8,
+    kind: []const u8,
+    /// The fields after the kind, still separated by tabs.
+    detail: []const u8,
+};
+
 pub const Trace = struct {
     boundaries: []Boundary,
     calls: []Call,
     warnings: []Warning,
+    fault: ?Fault = null,
 
     pub fn deinit(self: Trace, gpa: std.mem.Allocator) void {
         for (self.boundaries) |b| {
@@ -87,6 +96,10 @@ pub fn parse(gpa: std.mem.Allocator, text: []const u8) !Trace {
         calls.deinit(gpa);
         warnings.deinit(gpa);
     }
+
+    var fault: ?Fault = null;
+    var hook_ids: std.ArrayList([]const u8) = .empty;
+    defer hook_ids.deinit(gpa);
 
     var line_no: usize = 0;
     var it = std.mem.splitScalar(u8, text, '\n');
@@ -218,16 +231,66 @@ pub fn parse(gpa: std.mem.Allocator, text: []const u8) !Trace {
                 .line = line_num,
                 .what = what,
             });
+        } else if (std.mem.eql(u8, tag, "F")) {
+            const id = field_it.next() orelse {
+                recordErrorLine(line_no);
+                return error.BadTrace;
+            };
+            const kind = field_it.next() orelse {
+                recordErrorLine(line_no);
+                return error.BadTrace;
+            };
+            if (id.len == 0 or kind.len == 0) {
+                recordErrorLine(line_no);
+                return error.BadTrace;
+            }
+            const detail = field_it.rest();
+            // Only the first fault counts; a run fires at most one.
+            if (fault == null) {
+                fault = .{ .id = id, .kind = kind, .detail = detail };
+            }
+        } else if (std.mem.eql(u8, tag, "E")) {
+            const id = field_it.next() orelse {
+                recordErrorLine(line_no);
+                return error.BadTrace;
+            };
+            if (id.len == 0 or field_it.next() != null) {
+                recordErrorLine(line_no);
+                return error.BadTrace;
+            }
+            try hook_ids.append(gpa, id);
         } else {
             recordErrorLine(line_no);
             return error.BadTrace;
         }
     }
 
+    // The end-point hook's own call is a boundary the script never had; drop it.
+    if (hook_ids.items.len > 0) {
+        var kept: usize = 0;
+        for (boundaries.items) |b| {
+            var is_hook = false;
+            for (hook_ids.items) |hid| {
+                if (std.mem.eql(u8, hid, b.id)) {
+                    is_hook = true;
+                    break;
+                }
+            }
+            if (is_hook) {
+                gpa.free(b.command);
+            } else {
+                boundaries.items[kept] = b;
+                kept += 1;
+            }
+        }
+        boundaries.shrinkRetainingCapacity(kept);
+    }
+
     return Trace{
         .boundaries = try boundaries.toOwnedSlice(gpa),
         .calls = try calls.toOwnedSlice(gpa),
         .warnings = try warnings.toOwnedSlice(gpa),
+        .fault = fault,
     };
 }
 
@@ -424,4 +487,30 @@ test "bad escape sequence in command" {
     const sample = "B\t1\ts.sh\t1\t\techo \\q\n";
     try testing.expectError(error.BadTrace, parse(testing.allocator, sample));
     try testing.expectEqual(@as(usize, 1), last_error_line);
+}
+
+test "fault record is parsed" {
+    const sample =
+        "B\t1\ts.sh\t1\t\techo 1\n" ++
+        "B\t2\ts.sh\t2\t\techo 2\n" ++
+        "F\t2\tcrash\tKILL\n";
+    const tr = try parse(testing.allocator, sample);
+    defer tr.deinit(testing.allocator);
+    try testing.expect(tr.fault != null);
+    try testing.expectEqualStrings("2", tr.fault.?.id);
+    try testing.expectEqualStrings("crash", tr.fault.?.kind);
+    try testing.expectEqualStrings("KILL", tr.fault.?.detail);
+}
+
+test "end hook boundary is dropped" {
+    const sample =
+        "B\t1\ts.sh\t1\t\techo 1\n" ++
+        "B\t2\ts.sh\t1\t\techo 1\n" ++
+        "E\t2\n" ++
+        "F\tend\tcrash\tTERM\n";
+    const tr = try parse(testing.allocator, sample);
+    defer tr.deinit(testing.allocator);
+    try testing.expectEqual(@as(usize, 1), tr.boundaries.len);
+    try testing.expectEqualStrings("1", tr.boundaries[0].id);
+    try testing.expectEqualStrings("end", tr.fault.?.id);
 }

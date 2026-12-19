@@ -14,6 +14,19 @@ if [ -n "${SF_SEED:-}" ]; then
   RANDOM="$SF_SEED"
 fi
 
+__sf_crash_id=""
+__sf_crash_sig=""
+__sf_fired=0
+__sf_end_armed=0
+__sf_user_exit=""
+case "${SF_FAULT:-}" in
+  crash:*:*)
+    __sf_crash_sig="${SF_FAULT##*:}"
+    __sf_crash_id="${SF_FAULT#crash:}"
+    __sf_crash_id="${__sf_crash_id%:*}"
+    ;;
+esac
+
 SF_TRACE_FD="${SF_TRACE_FD:-87}"
 eval "exec $SF_TRACE_FD>>\"\$SF_CTL/trace.log\""
 
@@ -37,25 +50,99 @@ unset __sf_line __sf_bname
 trap() {
   local __sf_has_debug=0
   local __sf_is_query=0
+  local __sf_has_exit=0
   local __sf_arg
   for __sf_arg in "$@"; do
     case "$__sf_arg" in
       -p|-l) __sf_is_query=1 ;;
       DEBUG|debug) __sf_has_debug=1 ;;
+      EXIT|exit|SIGEXIT|0) __sf_has_exit=1 ;;
     esac
   done
   if [ "$__sf_has_debug" -eq 1 ] && [ "$__sf_is_query" -eq 0 ]; then
     eval "printf 'W\\t%s\\t%s\\t%s\\tdebug-trap-replaced\\n' \
       \"\$__sf_id\" \"\${BASH_SOURCE[1]}\" \"\${BASH_LINENO[0]}\" >&\$SF_TRACE_FD 2>/dev/null" || :
   fi
+  if [ "$__sf_end_armed" -eq 1 ] && [ "$__sf_has_exit" -eq 1 ] && [ "$__sf_is_query" -eq 0 ]; then
+    __sf_set_traps "$@"
+    return
+  fi
   # shellcheck disable=SC2064
   builtin trap "$@"
+}
+
+# Sets traps like the trap builtin, but keeps the end-point hook in front of any EXIT handler.
+__sf_set_traps() {
+  if [ "$1" = "--" ]; then
+    shift
+  fi
+  local __sf_action
+  local __sf_reset=0
+  if [ "$#" -eq 1 ] || [ "$1" = "-" ]; then
+    __sf_reset=1
+  else
+    case "$1" in
+      *[!0-9]*) ;;
+      *) __sf_reset=1 ;;
+    esac
+  fi
+  if [ "$__sf_reset" -eq 1 ]; then
+    __sf_action="-"
+    if [ "$1" = "-" ]; then
+      shift
+    fi
+  else
+    __sf_action="$1"
+    shift
+  fi
+  local __sf_others=()
+  local __sf_sig
+  for __sf_sig in "$@"; do
+    case "$__sf_sig" in
+      EXIT|exit|SIGEXIT|0)
+        if [ "$__sf_action" = "-" ]; then
+          __sf_user_exit=""
+        else
+          __sf_user_exit="$__sf_action"
+        fi
+        ;;
+      *) __sf_others[${#__sf_others[@]}]="$__sf_sig" ;;
+    esac
+  done
+  # shellcheck disable=SC2064
+  builtin trap "__sf_exit_hook${__sf_user_exit:+; $__sf_user_exit}" EXIT
+  if [ "${#__sf_others[@]}" -gt 0 ]; then
+    builtin trap -- "$__sf_action" "${__sf_others[@]}"
+  fi
+}
+
+# Writes the fault record, tells the engine the fault fired, and signals the run's process group.
+__sf_fire_crash() {
+  __sf_fired=1
+  eval "printf 'F\\t%s\\tcrash\\t%s\\n' \"\$__sf_id\" \"\$__sf_crash_sig\" >&\$SF_TRACE_FD 2>/dev/null" || :
+  printf '%s\n' "$__sf_id" 2>/dev/null >| "$SF_CTL/fault" || :
+  kill -s "$__sf_crash_sig" 0
+}
+
+# Runs first in the EXIT trap when the end point is armed, and keeps the exit status. The E record names
+# the boundary the DEBUG trap gave this call, so the engine can drop it from the trace.
+__sf_exit_hook() {
+  local __sf_s=$?
+  eval "printf 'E\\t%s\\n' \"\$__sf_id\" >&\$SF_TRACE_FD 2>/dev/null" || :
+  if [ "$__sf_fired" -eq 0 ] && [ "$BASH_SUBSHELL" -eq 0 ]; then
+    __sf_id="end"
+    __sf_fire_crash
+  fi
+  return "$__sf_s"
 }
 
 __sf_trap() {
   if [ "${BASH_SOURCE[1]}" = "$__sf_self" ]; then
     return 0
   fi
+  case "$BASH_COMMAND" in
+    __sf_*) return 0 ;;
+  esac
 
   local __sf_sub="$BASH_SUBSHELL" || :
   if [ "$__sf_sub" -gt "$__sf_depth" ]; then
@@ -95,6 +182,10 @@ __sf_trap() {
 
   eval "printf 'B\\t%s\\t%s\\t%s\\t%s\\t%s\\n' \
     \"\$__sf_id\" \"\$__sf_src\" \"\$__sf_lineno\" \"\$__sf_funcs\" \"\$__sf_esc\" >&\$SF_TRACE_FD 2>/dev/null" || :
+
+  if [ "$__sf_fired" -eq 0 ] && [ "$__sf_id" = "$__sf_crash_id" ]; then
+    __sf_fire_crash
+  fi
 
   local __sf_rem="$__sf_cmd" || :
   while [[ "$__sf_rem" =~ ^[[:space:]]+(.*)$ ]]; do
@@ -152,6 +243,11 @@ __sf_trap() {
     esac
   fi
 }
+
+if [ "$__sf_crash_id" = "end" ]; then
+  __sf_end_armed=1
+  builtin trap '__sf_exit_hook' EXIT
+fi
 
 set -T
 builtin trap '__sf_prev_arg="$_"; __sf_trap; : "$__sf_prev_arg"' DEBUG
