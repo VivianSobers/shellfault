@@ -14,15 +14,44 @@ pub const RerunFinding = union(enum) {
     changed: []manifest.Change,
 };
 
+/// Everything a later run of the same session needs to start the script the way the reference runs did.
+pub const Context = struct {
+    session_dir: []const u8,
+    preload_path: []const u8,
+    abs_script: []const u8,
+    abs_fixture: ?[]const u8,
+    bash_exe: []const u8,
+    /// bash_exe, abs_script, then the script's arguments.
+    argv: []const []const u8,
+    base_env: std.process.Environ.Map,
+    /// Workspace of the first reference run, kept for diffs against recovered files.
+    ref_ws: []const u8,
+    timeout_s: u32,
+
+    pub fn deinit(self: *Context, gpa: Allocator) void {
+        gpa.free(self.session_dir);
+        gpa.free(self.preload_path);
+        gpa.free(self.abs_script);
+        if (self.abs_fixture) |f| gpa.free(f);
+        gpa.free(self.bash_exe);
+        gpa.free(self.argv);
+        self.base_env.deinit();
+        gpa.free(self.ref_ws);
+    }
+};
+
 pub const Baseline = struct {
     reference: manifest.Manifest,
     trace: trace.Trace,
     rerun: ?RerunFinding,
     ambiguous: usize,
+    /// Boundaries with the same ID, source, line and command in both reference traces, in trace order.
+    stable: []const trace.Boundary,
     crash_points: []const trace.Boundary,
     trace_text: []const u8,
+    ctx: Context,
 
-    pub fn deinit(self: Baseline, gpa: Allocator) void {
+    pub fn deinit(self: *Baseline, gpa: Allocator) void {
         self.reference.deinit(gpa);
         self.trace.deinit(gpa);
         if (self.rerun) |r| {
@@ -31,8 +60,10 @@ pub const Baseline = struct {
                 .failed => {},
             }
         }
+        gpa.free(self.stable);
         gpa.free(self.crash_points);
         gpa.free(self.trace_text);
+        self.ctx.deinit(gpa);
     }
 };
 
@@ -226,7 +257,7 @@ fn resolveBash(gpa: Allocator, io: std.Io, opts: cli.RunOptions, script_path: []
     return gpa.dupe(u8, "bash");
 }
 
-fn getWsTokens(
+pub fn getWsTokens(
     io: std.Io,
     ws: []const u8,
     real_buf: *[std.Io.Dir.max_path_bytes]u8,
@@ -251,12 +282,12 @@ fn getWsTokens(
     }
 }
 
-fn makeRunId(gpa: Allocator, session_dir: []const u8, run_name: []const u8) ![]const u8 {
+pub fn makeRunId(gpa: Allocator, session_dir: []const u8, run_name: []const u8) ![]const u8 {
     const session_name = std.fs.path.basename(session_dir);
     return std.fmt.allocPrint(gpa, "{s}-{s}", .{ session_name, run_name });
 }
 
-fn readTraceText(gpa: Allocator, io: std.Io, trace_path: []const u8) ![]const u8 {
+pub fn readTraceText(gpa: Allocator, io: std.Io, trace_path: []const u8) ![]const u8 {
     return std.Io.Dir.cwd().readFileAlloc(io, trace_path, gpa, .limited(256 * 1024 * 1024)) catch error.TraceUnreadable;
 }
 
@@ -301,7 +332,7 @@ pub fn baseline(gpa: Allocator, io: std.Io, opts: cli.RunOptions) !Baseline {
             try std.Io.Dir.path.join(gpa, &.{ cwd, fix })
     else
         null;
-    defer if (abs_fixture) |fix| gpa.free(fix);
+    errdefer if (abs_fixture) |fix| gpa.free(fix);
 
     if (abs_fixture) |fix| {
         var fix_buf: [std.Io.Dir.max_path_bytes]u8 = undefined;
@@ -368,11 +399,11 @@ pub fn baseline(gpa: Allocator, io: std.Io, opts: cli.RunOptions) !Baseline {
         }
         break;
     }
-    defer gpa.free(session_dir);
+    errdefer gpa.free(session_dir);
 
     // Write preload.bash into session directory
     const preload_path = try std.Io.Dir.path.join(gpa, &.{ session_dir, "preload.bash" });
-    defer gpa.free(preload_path);
+    errdefer gpa.free(preload_path);
     {
         var file = try std.Io.Dir.cwd().createFile(io, preload_path, .{});
         defer file.close(io);
@@ -384,13 +415,13 @@ pub fn baseline(gpa: Allocator, io: std.Io, opts: cli.RunOptions) !Baseline {
         try gpa.dupe(u8, opts.script)
     else
         try std.Io.Dir.path.join(gpa, &.{ cwd, opts.script });
-    defer gpa.free(abs_script);
+    errdefer gpa.free(abs_script);
 
     const bash_exe = try resolveBash(gpa, io, opts, abs_script);
-    defer gpa.free(bash_exe);
+    errdefer gpa.free(bash_exe);
 
     var argv: std.ArrayList([]const u8) = .empty;
-    defer argv.deinit(gpa);
+    errdefer argv.deinit(gpa);
     try argv.append(gpa, bash_exe);
     try argv.append(gpa, abs_script);
     for (opts.args) |arg| {
@@ -398,7 +429,7 @@ pub fn baseline(gpa: Allocator, io: std.Io, opts: cli.RunOptions) !Baseline {
     }
 
     var base_env = try getSystemEnvMap(gpa);
-    defer base_env.deinit();
+    errdefer base_env.deinit();
 
     const ref1_run_id = try makeRunId(gpa, session_dir, "ref1");
     defer gpa.free(ref1_run_id);
@@ -415,6 +446,7 @@ pub fn baseline(gpa: Allocator, io: std.Io, opts: cli.RunOptions) !Baseline {
     defer ref1_env.deinit();
     try ref1_env.put("BASH_ENV", preload_path);
     try ref1_env.put("SF_MODE", "reference");
+    try ref1_env.put("SF_MARK_END", "1");
 
     const ref1_stdout = try std.Io.Dir.path.join(gpa, &.{ ref1.ctl, "stdout.log" });
     defer gpa.free(ref1_stdout);
@@ -459,6 +491,7 @@ pub fn baseline(gpa: Allocator, io: std.Io, opts: cli.RunOptions) !Baseline {
     defer ref2_env.deinit();
     try ref2_env.put("BASH_ENV", preload_path);
     try ref2_env.put("SF_MODE", "reference");
+    try ref2_env.put("SF_MARK_END", "1");
 
     const ref2_stdout = try std.Io.Dir.path.join(gpa, &.{ ref2.ctl, "stdout.log" });
     defer gpa.free(ref2_stdout);
@@ -503,7 +536,7 @@ pub fn baseline(gpa: Allocator, io: std.Io, opts: cli.RunOptions) !Baseline {
     manifest.freeChanges(gpa, ref_diff);
 
     const stable_boundaries = try trace.stable(gpa, ref1_trace, ref2_trace);
-    defer gpa.free(stable_boundaries);
+    errdefer gpa.free(stable_boundaries);
 
     const crash_points = try points.firstAndLastPerLine(gpa, stable_boundaries);
     errdefer gpa.free(crash_points);
@@ -521,6 +554,7 @@ pub fn baseline(gpa: Allocator, io: std.Io, opts: cli.RunOptions) !Baseline {
     defer rerun_env.deinit();
     try rerun_env.put("BASH_ENV", preload_path);
     try rerun_env.put("SF_MODE", "reference");
+    try rerun_env.put("SF_MARK_END", "1");
 
     const rerun_stdout = try std.Io.Dir.path.join(gpa, &.{ rerun_run.ctl, "stdout.log" });
     defer gpa.free(rerun_stdout);
@@ -561,13 +595,29 @@ pub fn baseline(gpa: Allocator, io: std.Io, opts: cli.RunOptions) !Baseline {
         }
     }
 
+    const ref_ws = try gpa.dupe(u8, ref1.ws);
+    errdefer gpa.free(ref_ws);
+    const argv_owned = try argv.toOwnedSlice(gpa);
+
     return Baseline{
         .reference = ref1_manifest,
         .trace = ref1_trace,
         .rerun = rerun_finding,
         .ambiguous = ambiguous,
+        .stable = stable_boundaries,
         .crash_points = crash_points,
         .trace_text = ref1_trace_text,
+        .ctx = .{
+            .session_dir = session_dir,
+            .preload_path = preload_path,
+            .abs_script = abs_script,
+            .abs_fixture = abs_fixture,
+            .bash_exe = bash_exe,
+            .argv = argv_owned,
+            .base_env = base_env,
+            .ref_ws = ref_ws,
+            .timeout_s = opts.timeout_s,
+        },
     };
 }
 

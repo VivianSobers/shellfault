@@ -14,6 +14,7 @@ test {
     _ = session;
     _ = @import("verdict.zig");
     _ = @import("diverge.zig");
+    _ = @import("trial.zig");
 }
 
 pub fn main(init: std.process.Init) u8 {
@@ -41,7 +42,7 @@ pub fn main(init: std.process.Init) u8 {
         },
         .points => |run_opts| {
             defer session.deinitErrors(init.gpa);
-            const b = session.baseline(init.gpa, init.io, run_opts) catch |err| {
+            var b = session.baseline(init.gpa, init.io, run_opts) catch |err| {
                 if (err == error.ReferenceFailed) {
                     session.printReferenceFailed(init.io, run_opts);
                     return 2;
@@ -65,7 +66,7 @@ pub fn main(init: std.process.Init) u8 {
         },
         .run => |run_opts| {
             defer session.deinitErrors(init.gpa);
-            const b = session.baseline(init.gpa, init.io, run_opts) catch |err| {
+            var b = session.baseline(init.gpa, init.io, run_opts) catch |err| {
                 if (err == error.ReferenceFailed) {
                     session.printReferenceFailed(init.io, run_opts);
                     return 2;
