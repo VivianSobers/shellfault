@@ -12,6 +12,7 @@ test {
     _ = @import("points.zig");
     _ = @import("supervise.zig");
     _ = session;
+    _ = @import("verdict.zig");
 }
 
 pub fn main(init: std.process.Init) u8 {
