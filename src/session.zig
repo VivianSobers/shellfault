@@ -36,6 +36,8 @@ pub const Context = struct {
     scenario: ?*scenario_mod.Scenario = null,
     /// The containment backend every run of the session uses.
     contain: contain.Plan = .{},
+    /// Why the requested containment backend fell back to none, printed with the session's output.
+    contain_warning: ?[]u8 = null,
     /// What the first reference run wrote outside its workspace; trials report only other paths.
     ref_escapes: []contain.Escape = &.{},
 
@@ -55,6 +57,7 @@ pub const Context = struct {
 
     pub fn deinit(self: *Context, gpa: Allocator) void {
         self.contain.deinit(gpa);
+        if (self.contain_warning) |w| gpa.free(w);
         contain.freeEscapes(gpa, self.ref_escapes);
         gpa.free(self.state.ignores);
         gpa.free(self.session_dir);
@@ -607,11 +610,11 @@ pub fn baseline(gpa: Allocator, io: std.Io, opts: cli.RunOptions, sc: ?*scenario
     });
     var plan = cs.plan;
     errdefer plan.deinit(gpa);
+    var contain_warning: ?[]u8 = null;
+    errdefer if (contain_warning) |w| gpa.free(w);
     if (cs.decision.fell_back) {
         const want = if (opts.contain) |c| @tagName(c) else @tagName(contain.defaultBackend(@import("builtin").os.tag));
-        const line = try std.fmt.allocPrint(gpa, "shellfault: warning: containment {s} is not available ({s}); running without containment\n", .{ want, contain.warning });
-        defer gpa.free(line);
-        std.Io.File.stderr().writeStreamingAll(io, line) catch {};
+        contain_warning = try std.fmt.allocPrint(gpa, "warning: containment {s} is not available ({s}); running without containment\n", .{ want, contain.warning });
     }
     if (cs.decision.refuse) return error.RootWithoutContainment;
 
@@ -629,6 +632,7 @@ pub fn baseline(gpa: Allocator, io: std.Io, opts: cli.RunOptions, sc: ?*scenario
         .state = .{ .ignores = ignores, .scenario = sc, .bash_exe = bash_exe, .timeout_s = opts.timeout_s },
         .scenario = sc,
         .contain = plan,
+        .contain_warning = contain_warning,
     };
 
     const ref1_run_id = try makeRunId(gpa, session_dir, "ref1");

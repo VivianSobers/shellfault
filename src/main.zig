@@ -130,6 +130,7 @@ pub fn main(init: std.process.Init) u8 {
             };
             defer b.deinit(init.gpa);
 
+            if (b.ctx.contain_warning) |w| std.Io.File.stdout().writeStreamingAll(init.io, w) catch {};
             session.printPoints(init.gpa, init.io, b) catch return 2;
             return 0;
         },

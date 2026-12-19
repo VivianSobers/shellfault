@@ -880,6 +880,7 @@ pub fn run(gpa: Allocator, io: std.Io, opts: cli.RunOptions, b: *session.Baselin
         const gop = try externals.getOrPut(call.name);
         gop.value_ptr.* = if (gop.found_existing) gop.value_ptr.* + 1 else 1;
     }
+    if (b.ctx.contain_warning) |w| rec.line("{s}", .{w});
     if (try b.ctx.contain.describe(gpa)) |text| {
         defer gpa.free(text);
         rec.line("{s}", .{text});
