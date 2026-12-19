@@ -58,3 +58,25 @@ setup() {
   [[ "$output" == *"PASS     fail  fetch#1"* ]]
   [[ "$output" == *"findings: 0"* ]]
 }
+
+@test "ln without -f: a second run puts a link inside the linked directory" {
+  run sf run --out "${BATS_TEST_TMPDIR}/out" "${CORPUS_DIR}/ln-no-f/buggy.sh"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"RERUN: second run changed the workspace"* ]]
+  [[ "$output" == *"added releases/1.0/1.0"* ]]
+}
+
+@test "ln -sfn: every check passes" {
+  run sf run --out "${BATS_TEST_TMPDIR}/out" "${CORPUS_DIR}/ln-no-f/fixed.sh"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"findings: 0"* ]]
+}
+
+@test "mkdir without -p: a second run fails, and mkdir -p passes" {
+  run sf run --out "${BATS_TEST_TMPDIR}/out" "${CORPUS_DIR}/mkdir-no-p/buggy.sh"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"RERUN: second run failed (exit 1)"* ]]
+  run sf run --out "${BATS_TEST_TMPDIR}/out" "${CORPUS_DIR}/mkdir-no-p/fixed.sh"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"findings: 0"* ]]
+}
