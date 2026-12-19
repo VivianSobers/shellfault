@@ -23,6 +23,16 @@ pub const RunOptions = struct {
     bash: ?[]const u8 = null,
     mode: Mode = .crash,
     signal: Signal = .KILL,
+    selection: Selection = .default,
+    sample_n: usize = 0,
+    seed: ?u64 = null,
+};
+
+pub const Selection = enum {
+    /// First and last occurrence of each source line.
+    default,
+    exhaustive,
+    sample,
 };
 
 pub const Options = union(enum) {
@@ -130,6 +140,19 @@ pub fn parse(gpa: Allocator, argv: []const []const u8) !Options {
             };
         } else if (try optValue(argv, &i, "--mode", "-m")) |v| {
             run_opts.mode = try parseEnumArg(Mode, "mode", v);
+        } else if (std.mem.eql(u8, arg, "--exhaustive")) {
+            run_opts.selection = .exhaustive;
+        } else if (try optValue(argv, &i, "--sample", null)) |v| {
+            run_opts.selection = .sample;
+            run_opts.sample_n = std.fmt.parseInt(usize, v, 10) catch {
+                err_msg = "invalid sample size";
+                return error.Usage;
+            };
+        } else if (try optValue(argv, &i, "--seed", null)) |v| {
+            run_opts.seed = std.fmt.parseInt(u64, v, 10) catch {
+                err_msg = "invalid seed";
+                return error.Usage;
+            };
         } else if (try optValue(argv, &i, "--signal", "-s")) |v| {
             run_opts.signal = try parseEnumArg(Signal, "signal", v);
         } else if (std.mem.eql(u8, arg, "--bash")) {
@@ -157,6 +180,11 @@ pub fn parse(gpa: Allocator, argv: []const []const u8) !Options {
 
     if (!script_set) {
         err_msg = "missing script argument";
+        return error.Usage;
+    }
+
+    if (run_opts.selection == .sample and run_opts.seed == null) {
+        err_msg = "--sample needs --seed, so the subset can be reproduced";
         return error.Usage;
     }
 

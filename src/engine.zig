@@ -69,9 +69,21 @@ pub const Selection = struct {
     skipped: usize,
 };
 
-pub fn selectCrashPoints(gpa: Allocator, b: *const session.Baseline) !Selection {
-    const chosen = try points.firstAndLastPerLine(gpa, b.stable);
+pub fn selectCrashPoints(gpa: Allocator, b: *const session.Baseline, opts: cli.RunOptions) !Selection {
+    const chosen = switch (opts.selection) {
+        .default => try points.firstAndLastPerLine(gpa, b.stable),
+        .exhaustive => try gpa.dupe(trace.Boundary, b.stable),
+        .sample => try points.sample(gpa, b.stable, opts.sample_n, opts.seed.?),
+    };
     return .{ .boundaries = chosen, .skipped = b.stable.len - chosen.len };
+}
+
+fn skippedReason(sel: cli.Selection) []const u8 {
+    return switch (sel) {
+        .default => "not first or last on their line",
+        .exhaustive => "",
+        .sample => "not in the sample",
+    };
 }
 
 pub fn planCrash(gpa: Allocator, b: *const session.Baseline, sel: Selection, signal: cli.Signal) ![]Planned {
@@ -189,7 +201,7 @@ pub fn run(gpa: Allocator, io: std.Io, opts: cli.RunOptions, b: *session.Baselin
 
     var number: usize = 0;
     if (opts.mode == .crash or opts.mode == .both) {
-        const sel = try selectCrashPoints(gpa, b);
+        const sel = try selectCrashPoints(gpa, b, opts);
         defer gpa.free(sel.boundaries);
         const plan = try planCrash(gpa, b, sel, opts.signal);
         defer gpa.free(plan);
@@ -208,7 +220,11 @@ pub fn run(gpa: Allocator, io: std.Io, opts: cli.RunOptions, b: *session.Baselin
         const counts = try formatCounts(gpa, crash_summary);
         defer gpa.free(counts);
         out.print("crash: {s}\n", .{counts});
-        out.print("skipped: {d} boundaries not first or last on their line, {d} ambiguous\n", .{ sel.skipped, b.ambiguous });
+        if (sel.skipped > 0 or opts.selection != .exhaustive) {
+            out.print("skipped: {d} boundaries {s}, {d} ambiguous\n", .{ sel.skipped, skippedReason(opts.selection), b.ambiguous });
+        } else {
+            out.print("skipped: {d} ambiguous\n", .{b.ambiguous});
+        }
     }
 
     const findings = summary.findings + @intFromBool(rerun_finding);
