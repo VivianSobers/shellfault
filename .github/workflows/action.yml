@@ -1,0 +1,47 @@
+name: action
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  action:
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: DeterminateSystems/nix-installer-action@main
+      - uses: DeterminateSystems/magic-nix-cache-action@main
+      - name: Build shellfault
+        run: nix develop -c zig build
+      - name: Fixed script passes
+        id: fixed
+        uses: ./
+        with:
+          binary: zig-out/bin/shellfault
+          script: tests/corpus/stale-lock/fixed.sh
+          args: --mode crash
+          out: out-fixed
+      - name: Buggy script is reported without failing the job
+        id: buggy
+        uses: ./
+        with:
+          binary: zig-out/bin/shellfault
+          script: tests/corpus/stale-lock/buggy.sh
+          args: --mode crash
+          out: out-buggy
+          fail-on-findings: "false"
+          artifact-name: stale-lock-session
+      - name: Check the outputs
+        env:
+          FIXED: ${{ steps.fixed.outputs.exit-code }}
+          BUGGY: ${{ steps.buggy.outputs.exit-code }}
+          SESSION: ${{ steps.buggy.outputs.session }}
+        run: |
+          test "$FIXED" = 0
+          test "$BUGGY" = 1
+          test -d "$SESSION/cases"

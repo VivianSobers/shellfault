@@ -1,0 +1,120 @@
+name: shellfault
+description: Crash-test a Bash script with shellfault and keep the cases it finds as a workflow artifact.
+author: Vivian Sobers
+
+inputs:
+  script:
+    description: Script to test. Leave empty when a scenario file names it.
+    required: false
+    default: ""
+  args:
+    description: Options for `shellfault run`, such as `--mode crash -f shellfault.lua`. Split on spaces.
+    required: false
+    default: ""
+  version:
+    description: Release tag to install, such as v0.2.0. Ignored when `binary` is set.
+    required: false
+    default: ""
+  binary:
+    description: Path to a shellfault binary to use instead of installing a release.
+    required: false
+    default: ""
+  out:
+    description: Directory for the session.
+    required: false
+    default: shellfault-out
+  fail-on-findings:
+    description: Fail the step when shellfault reports findings.
+    required: false
+    default: "true"
+  artifact-name:
+    description: Name of the artifact that holds the session when there are findings.
+    required: false
+    default: shellfault-session
+
+outputs:
+  exit-code:
+    description: "shellfault's exit status: 0 without findings, 1 with findings, 2 for a usage or setup error."
+    value: ${{ steps.run.outputs.exit-code }}
+  session:
+    description: Path of the session directory.
+    value: ${{ steps.run.outputs.session }}
+
+runs:
+  using: composite
+  steps:
+    - name: Install shellfault
+      if: inputs.binary == ''
+      shell: bash
+      env:
+        VERSION: ${{ inputs.version }}
+        REPO: ${{ github.action_repository }}
+      run: |
+        set -euo pipefail
+        if [ -z "$VERSION" ]; then
+          echo "::error::set the version input to a release tag, or binary to a built shellfault"
+          exit 2
+        fi
+        case "${RUNNER_OS}-${RUNNER_ARCH}" in
+          Linux-X64) target=x86_64-linux-musl ;;
+          Linux-ARM64) target=aarch64-linux-musl ;;
+          macOS-X64) target=x86_64-macos ;;
+          macOS-ARM64) target=aarch64-macos ;;
+          *) echo "::error::no shellfault release for ${RUNNER_OS} ${RUNNER_ARCH}"; exit 2 ;;
+        esac
+        name="shellfault-${VERSION}-${target}"
+        dir="${RUNNER_TEMP}/shellfault-install"
+        mkdir -p "$dir"
+        base="https://github.com/${REPO}/releases/download/${VERSION}"
+        curl -fsSL -o "$dir/${name}.tar.gz" "$base/${name}.tar.gz"
+        curl -fsSL -o "$dir/SHA256SUMS" "$base/SHA256SUMS"
+        (
+          cd "$dir"
+          grep " ./${name}.tar.gz\$" SHA256SUMS > want.sum
+          if command -v sha256sum >/dev/null; then sha256sum -c want.sum; else shasum -a 256 -c want.sum; fi
+        )
+        tar -C "$dir" -xzf "$dir/${name}.tar.gz"
+        echo "$dir/${name}" >> "$GITHUB_PATH"
+
+    - name: Run shellfault
+      id: run
+      shell: bash
+      env:
+        SCRIPT: ${{ inputs.script }}
+        ARGS: ${{ inputs.args }}
+        OUT: ${{ inputs.out }}
+        BINARY: ${{ inputs.binary }}
+      run: |
+        set -uo pipefail
+        bin="${BINARY:-shellfault}"
+        read -r -a extra <<< "$ARGS"
+        cmd=("$bin" run --out "$OUT" "${extra[@]}")
+        if [ -n "$SCRIPT" ]; then cmd+=("$SCRIPT"); fi
+        "${cmd[@]}"
+        status=$?
+        echo "exit-code=$status" >> "$GITHUB_OUTPUT"
+        session=""
+        for d in "$OUT"/session-*; do
+          if [ -d "$d" ]; then session="$d"; fi
+        done
+        echo "session=$session" >> "$GITHUB_OUTPUT"
+        if [ "$status" -eq 2 ]; then
+          echo "::error::shellfault could not run the script"
+          exit 2
+        fi
+
+    - name: Keep the session
+      if: steps.run.outputs.exit-code == '1'
+      uses: actions/upload-artifact@v4
+      with:
+        name: ${{ inputs.artifact-name }}
+        path: ${{ steps.run.outputs.session }}
+
+    - name: Fail on findings
+      if: steps.run.outputs.exit-code == '1' && inputs.fail-on-findings == 'true'
+      shell: bash
+      env:
+        ARTIFACT: ${{ inputs.artifact-name }}
+      run: |
+        echo "::error::shellfault found problems; the session is in the $ARTIFACT artifact"
+        exit 1
