@@ -85,7 +85,7 @@ runs:
         OUT: ${{ inputs.out }}
         BINARY: ${{ inputs.binary }}
       run: |
-        set -uo pipefail
+        set +e -uo pipefail
         bin="${BINARY:-shellfault}"
         read -r -a extra <<< "$ARGS"
         cmd=("$bin" run --out "$OUT" "${extra[@]}")
