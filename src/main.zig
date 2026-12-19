@@ -3,6 +3,7 @@ pub const cli = @import("cli.zig");
 pub const lua = @import("lua.zig");
 pub const session = @import("session.zig");
 pub const engine = @import("engine.zig");
+pub const replay = @import("replay.zig");
 
 test {
     _ = cli;
@@ -19,6 +20,7 @@ test {
     _ = engine;
     _ = @import("case.zig");
     _ = @import("textdiff.zig");
+    _ = replay;
 }
 
 pub fn main(init: std.process.Init) u8 {
@@ -40,6 +42,12 @@ pub fn main(init: std.process.Init) u8 {
     };
 
     switch (opts) {
+        .replay => |r| return runReplay(init.gpa, init.io, r),
+        .report => |dir| {
+            _ = dir;
+            std.Io.File.stderr().writeStreamingAll(init.io, "report is not implemented yet\n") catch {};
+            return 2;
+        },
         .version => {
             std.Io.File.stdout().writeStreamingAll(init.io, "shellfault 0.0.0 (Lua 5.4.8)\n") catch {};
             return 0;
@@ -95,6 +103,33 @@ pub fn main(init: std.process.Init) u8 {
             };
         },
     }
+}
+
+fn runReplay(gpa: std.mem.Allocator, io: std.Io, r: cli.ReplayOptions) u8 {
+    const shell: replay.ShellAt = switch (r.shell) {
+        .none => .none,
+        .crash => .crash,
+        .recovery => .recovery,
+    };
+    const res = replay.run(gpa, io, .{ .case_dir = r.case_dir, .shell = shell }) catch |err| {
+        const line = std.fmt.allocPrint(gpa, "shellfault: replay failed: {s}{s}{s}\n", .{
+            @errorName(err),
+            if (replay.err_detail.len > 0) ": " else "",
+            replay.err_detail,
+        }) catch return 2;
+        defer gpa.free(line);
+        std.Io.File.stderr().writeStreamingAll(io, line) catch {};
+        return 2;
+    };
+    defer gpa.free(res.recorded);
+    const line = if (res.reproduced)
+        std.fmt.allocPrint(gpa, "REPRODUCED: {s}\n", .{res.recorded})
+    else
+        std.fmt.allocPrint(gpa, "FLAKY: recorded {s}, got {s} ({d} recorded changes not seen, {d} new)\n", .{ res.recorded, @tagName(res.got), res.missing, res.extra });
+    const text = line catch return 2;
+    defer gpa.free(text);
+    std.Io.File.stdout().writeStreamingAll(io, text) catch {};
+    return if (res.reproduced) 0 else 1;
 }
 
 /// Prints one line saying what failed for errors that have no dedicated message.

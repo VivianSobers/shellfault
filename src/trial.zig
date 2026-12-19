@@ -66,9 +66,16 @@ pub const Fault = union(verdict.Mode) {
     }
 };
 
+/// Called with the workspace between the faulted run and the recovery run.
+pub const Hook = struct {
+    ptr: *anyopaque,
+    call: *const fn (ptr: *anyopaque, ws: []const u8) void,
+};
+
 pub const Options = struct {
     grace_ms: u32 = 2000,
     seed: u64 = 1,
+    after_faulted: ?Hook = null,
 };
 
 pub const Outcome = struct {
@@ -217,6 +224,8 @@ pub fn run(gpa: Allocator, io: std.Io, ref: Reference, name: []const u8, fault: 
         defer fm.deinit(gpa);
         faulted_changes = try manifest.diff(gpa, ref.manifest, fm);
     }
+
+    if (opts.after_faulted) |h| h.call(h.ptr, created.ws);
 
     var recovery: ?supervise.Result = null;
     if (!faulted.timed_out) {

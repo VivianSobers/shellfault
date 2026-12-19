@@ -115,6 +115,7 @@ pub const files = [_][]const u8{
     "state.diff",
     "reference.manifest",
     "reference.trace",
+    "reference.stable",
 };
 
 pub fn exitText(gpa: Allocator, e: supervise.Exit) ![]u8 {
