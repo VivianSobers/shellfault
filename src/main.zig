@@ -4,6 +4,7 @@ pub const lua = @import("lua.zig");
 pub const session = @import("session.zig");
 pub const engine = @import("engine.zig");
 pub const replay = @import("replay.zig");
+pub const report = @import("report.zig");
 
 test {
     _ = cli;
@@ -21,6 +22,7 @@ test {
     _ = @import("case.zig");
     _ = @import("textdiff.zig");
     _ = replay;
+    _ = report;
 }
 
 pub fn main(init: std.process.Init) u8 {
@@ -44,9 +46,16 @@ pub fn main(init: std.process.Init) u8 {
     switch (opts) {
         .replay => |r| return runReplay(init.gpa, init.io, r),
         .report => |dir| {
-            _ = dir;
-            std.Io.File.stderr().writeStreamingAll(init.io, "report is not implemented yet\n") catch {};
-            return 2;
+            return report.run(init.gpa, init.io, dir) catch |err| {
+                const line = std.fmt.allocPrint(init.gpa, "shellfault: report failed: {s}{s}{s}\n", .{
+                    @errorName(err),
+                    if (report.err_detail.len > 0) ": " else "",
+                    report.err_detail,
+                }) catch return 2;
+                defer init.gpa.free(line);
+                std.Io.File.stderr().writeStreamingAll(init.io, line) catch {};
+                return 2;
+            };
         },
         .version => {
             std.Io.File.stdout().writeStreamingAll(init.io, "shellfault 0.0.0 (Lua 5.4.8)\n") catch {};
