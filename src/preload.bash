@@ -158,6 +158,17 @@ __sf_exit_hook() {
   return "$__sf_s"
 }
 
+# Runs a command for a failure wrapper: its stub when it has one, the real command otherwise.
+__sf_call_through() {
+  local __sf_base="${1##*/}"
+  if declare -F "__sf_stub__$__sf_base" >/dev/null 2>&1; then
+    shift
+    "__sf_stub__$__sf_base" "$@"
+  else
+    command "$@"
+  fi
+}
+
 # Stands in for the target command during a failure trial. Calls are counted in a file, so calls made in
 # subshells count too; call k fails, every other call runs the real command.
 __sf_fail_call() {
@@ -170,17 +181,128 @@ __sf_fail_call() {
   __sf_n=$((__sf_n + 1))
   printf '%s\n' "$__sf_n" 2>/dev/null >| "$SF_CTL/fail-count" || :
   if [ "$__sf_n" -ne "$__sf_fail_k" ]; then
-    command "$__sf_name" "$@"
+    __sf_call_through "$__sf_name" "$@"
     return
   fi
   __sf_fired=1
-  eval "printf 'F\\t%s\\tfail\\t%s\\t%s\\t%s\\t%s\\n' \"\$__sf_id\" \"\$__sf_fail_name\" \"\$__sf_fail_k\" \"\$__sf_fail_kind\" \"\$__sf_fail_status\" >&\$SF_TRACE_FD 2>/dev/null" || :
+  local __sf_fargs=""
+  local __sf_fa
+  local __sf_fq
+  for __sf_fa in "$@"; do
+    printf -v __sf_fq '%q' "$__sf_fa"
+    __sf_fargs="${__sf_fargs:+$__sf_fargs }$__sf_fq"
+  done
+  __sf_fargs="${__sf_fargs//$'\t'/ }"
+  __sf_fargs="${__sf_fargs//$'\n'/ }"
+  eval "printf 'F\\t%s\\tfail\\t%s\\t%s\\t%s\\t%s\\t%s\\n' \"\$__sf_id\" \"\$__sf_fail_name\" \"\$__sf_fail_k\" \"\$__sf_fail_kind\" \"\$__sf_fail_status\" \"\$__sf_fargs\" >&\$SF_TRACE_FD 2>/dev/null" || :
   if [ "$__sf_fail_kind" = "after" ]; then
-    command "$__sf_name" "$@"
+    __sf_call_through "$__sf_name" "$@"
   else
     printf 'shellfault: injected failure of %s\n' "$__sf_name" >&2
   fi
   return "$__sf_fail_status"
+}
+
+# Appends one call of a stubbed command to the effects journal: command, arguments quoted for Bash,
+# working directory and a checksum of its stdin.
+__sf_journal() {
+  local __sf_jcmd="$1"
+  shift
+  local __sf_jargs=""
+  local __sf_a
+  local __sf_q
+  for __sf_a in "$@"; do
+    printf -v __sf_q '%q' "$__sf_a"
+    __sf_jargs="${__sf_jargs:+$__sf_jargs }$__sf_q"
+  done
+  local __sf_h="-"
+  # Only piped input is read, the way a command that takes input would read it. Reading a terminal or a
+  # file on stdin could take input a later command of the script expects.
+  if [ -p /dev/stdin ]; then
+    __sf_h="$(command cksum 2>/dev/null)" || __sf_h="-"
+    __sf_h="${__sf_h%% *}"
+  fi
+  printf '%s\t%s\t%s\t%s\n' "$__sf_jcmd" "$__sf_jargs" "$PWD" "$__sf_h" 2>/dev/null >> "$SF_CTL/effects.log" || :
+}
+
+# The default behaviour of a stub: record the call, print the scenario's output, return its status.
+__sf_stub_run() {
+  local __sf_sname="$1"
+  shift
+  __sf_journal "$__sf_sname" "$@"
+  if [ -f "$SF_STUBS_DIR/$__sf_sname.stdout" ]; then
+    command cat "$SF_STUBS_DIR/$__sf_sname.stdout"
+  fi
+  local __sf_st=0
+  if [ -f "$SF_STUBS_DIR/$__sf_sname.status" ]; then
+    read -r __sf_st < "$SF_STUBS_DIR/$__sf_sname.status" || __sf_st=0
+  fi
+  return "$__sf_st"
+}
+
+# Whether a conditional stub applies: "remote" when an argument names a host (host:path), or a
+# subcommand that must be the first argument that is not an option (git push).
+__sf_stub_applies() {
+  local __sf_cond="$1"
+  shift
+  local __sf_a
+  case "$__sf_cond" in
+    "") return 0 ;;
+    remote)
+      for __sf_a in "$@"; do
+        case "$__sf_a" in
+          -*) ;;
+          *:*) return 0 ;;
+        esac
+      done
+      return 1
+      ;;
+    *)
+      # The subcommand is the first argument that is not an option. -C and -c take a value (git -C dir).
+      local __sf_skip=0
+      for __sf_a in "$@"; do
+        if [ "$__sf_skip" -eq 1 ]; then
+          __sf_skip=0
+          continue
+        fi
+        case "$__sf_a" in
+          -C|-c) __sf_skip=1; continue ;;
+          -*) continue ;;
+        esac
+        [ "$__sf_a" = "$__sf_cond" ] && return 0
+        return 1
+      done
+      return 1
+      ;;
+  esac
+}
+
+# Replaces a command with its stub, under its name and every path PATH resolves it to.
+__sf_def_stub() {
+  local __sf_name="$1"
+  local __sf_cond="$2"
+  case "$__sf_name" in
+    ''|*[!A-Za-z0-9_.+-]*) return 0 ;;
+  esac
+  if [ -f "$SF_STUBS_DIR/$__sf_name.bash" ]; then
+    # shellcheck disable=SC1090
+    . "$SF_STUBS_DIR/$__sf_name.bash"
+    declare -F "$__sf_name" >/dev/null 2>&1 || return 0
+    local __sf_body
+    __sf_body="$(declare -f "$__sf_name")"
+    eval "__sf_user_stub__$__sf_name${__sf_body#"$__sf_name"}"
+    eval "__sf_stub__$__sf_name() { __sf_journal '$__sf_name' \"\$@\"; __sf_user_stub__$__sf_name \"\$@\"; }"
+  else
+    eval "__sf_stub__$__sf_name() { if __sf_stub_applies '$__sf_cond' \"\$@\"; then __sf_stub_run '$__sf_name' \"\$@\"; else command '$__sf_name' \"\$@\"; fi; }"
+  fi
+  eval "$__sf_name() { __sf_stub__$__sf_name \"\$@\"; }"
+  local __sf_path
+  while IFS= read -r __sf_path; do
+    case "$__sf_path" in
+      ''|*[!A-Za-z0-9_./+-]*) continue ;;
+    esac
+    eval "$__sf_path() { __sf_stub__$__sf_name \"\$@\"; }"
+  done < <(type -a -P "$__sf_name" 2>/dev/null)
 }
 
 __sf_def_fail_wrapper() {
@@ -255,6 +377,11 @@ __sf_trap() {
   case "$BASH_COMMAND" in
     __sf_*) return 0 ;;
   esac
+  if [ -n "${SF_STUBS_DIR:-}" ]; then
+    case "${BASH_SOURCE[1]}" in
+      "$SF_STUBS_DIR"/*) return 0 ;;
+    esac
+  fi
 
   local __sf_sub="$BASH_SUBSHELL" || :
   if [ "$__sf_sub" -gt "$__sf_depth" ]; then
@@ -338,10 +465,13 @@ __sf_trap() {
         ;;
       *)
         local __sf_is_ext=0
+        if declare -F "__sf_stub__$__sf_word" >/dev/null 2>&1; then
+          __sf_is_ext=1
+        fi
         case " $__sf_reserved " in
           *" $__sf_word "*) ;;
           *)
-            if ! declare -F "$__sf_word" >/dev/null 2>&1; then
+            if [ "$__sf_is_ext" -eq 0 ] && ! declare -F "$__sf_word" >/dev/null 2>&1; then
               case " $__sf_builtins " in
                 *" $__sf_word "*) ;;
                 *)
@@ -378,6 +508,16 @@ __sf_trap() {
     esac
   fi
 }
+
+if [ -n "${SF_STUBS:-}" ] && [ -n "${SF_STUBS_DIR:-}" ]; then
+  for __sf_entry in $SF_STUBS; do
+    case "$__sf_entry" in
+      *:*) __sf_def_stub "${__sf_entry%%:*}" "${__sf_entry#*:}" ;;
+      *) __sf_def_stub "$__sf_entry" "" ;;
+    esac
+  done
+  unset __sf_entry
+fi
 
 if [ -n "$__sf_fail_name" ]; then
   __sf_def_fail_wrapper "$__sf_fail_name"

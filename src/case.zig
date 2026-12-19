@@ -37,6 +37,10 @@ pub const Record = struct {
     kernel: []const u8,
     machine: []const u8,
     scenario_sha256: ?[]const u8 = null,
+    /// The scenario file the session loaded, so a replay loads the same one.
+    scenario: ?[]const u8 = null,
+    /// Commands from the stub list that ran for real (--allow).
+    allow: []const []const u8 = &.{},
     number: usize,
     mode: []const u8,
     verdict: []const u8,

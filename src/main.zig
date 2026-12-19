@@ -5,6 +5,7 @@ pub const session = @import("session.zig");
 pub const engine = @import("engine.zig");
 pub const replay = @import("replay.zig");
 pub const report = @import("report.zig");
+pub const scenario = @import("scenario.zig");
 
 test {
     _ = cli;
@@ -23,6 +24,41 @@ test {
     _ = @import("textdiff.zig");
     _ = replay;
     _ = report;
+    _ = scenario;
+    _ = @import("state.zig");
+    _ = @import("stubs.zig");
+}
+
+/// Loads `-f FILE`, or `./shellfault.lua` when it exists, and fills in the script from it. Returns null
+/// when there is no scenario. Prints the error and returns error.Usage on a bad scenario.
+fn loadScenario(gpa: std.mem.Allocator, io: std.Io, opts: *cli.RunOptions) !?*scenario.Scenario {
+    const path: ?[]const u8 = opts.scenario orelse blk: {
+        std.Io.Dir.cwd().access(io, "shellfault.lua", .{}) catch break :blk null;
+        break :blk "shellfault.lua";
+    };
+    var sc: ?*scenario.Scenario = null;
+    if (path) |p| {
+        sc = scenario.load(gpa, io, p) catch |err| {
+            const line = std.fmt.allocPrint(gpa, "shellfault: scenario {s}: {s}\n", .{
+                p,
+                if (scenario.err_msg.len > 0) scenario.err_msg else @errorName(err),
+            }) catch return error.Usage;
+            defer gpa.free(line);
+            std.Io.File.stderr().writeStreamingAll(io, line) catch {};
+            return error.Usage;
+        };
+    }
+    if (opts.script.len == 0) {
+        if (sc) |s| if (s.script) |script| {
+            opts.script = script;
+        };
+    }
+    if (opts.script.len == 0) {
+        if (sc) |s| s.deinit(gpa);
+        std.Io.File.stderr().writeStreamingAll(io, "missing script argument\n") catch {};
+        return error.Usage;
+    }
+    return sc;
 }
 
 pub fn main(init: std.process.Init) u8 {
@@ -61,9 +97,18 @@ pub fn main(init: std.process.Init) u8 {
             std.Io.File.stdout().writeStreamingAll(init.io, "shellfault 0.0.0 (Lua 5.4.8)\n") catch {};
             return 0;
         },
-        .points => |run_opts| {
+        .points => |opts_in| {
+            var run_opts = opts_in;
+            const sc = loadScenario(init.gpa, init.io, &run_opts) catch return 2;
+            defer if (sc) |x| x.deinit(init.gpa);
             defer session.deinitErrors(init.gpa);
-            var b = session.baseline(init.gpa, init.io, run_opts) catch |err| {
+            var b = session.baseline(init.gpa, init.io, run_opts, sc) catch |err| {
+                if (err == error.Scenario) {
+                    const line = std.fmt.allocPrint(init.gpa, "shellfault: scenario: {s}\n", .{scenario.err_msg}) catch return 2;
+                    defer init.gpa.free(line);
+                    std.Io.File.stderr().writeStreamingAll(init.io, line) catch {};
+                    return 2;
+                }
                 if (err == error.ReferenceFailed) {
                     session.printReferenceFailed(init.io, run_opts);
                     return 2;
@@ -85,9 +130,18 @@ pub fn main(init: std.process.Init) u8 {
             session.printPoints(init.gpa, init.io, b) catch return 2;
             return 0;
         },
-        .run => |run_opts| {
+        .run => |opts_in| {
+            var run_opts = opts_in;
+            const sc = loadScenario(init.gpa, init.io, &run_opts) catch return 2;
+            defer if (sc) |x| x.deinit(init.gpa);
             defer session.deinitErrors(init.gpa);
-            var b = session.baseline(init.gpa, init.io, run_opts) catch |err| {
+            var b = session.baseline(init.gpa, init.io, run_opts, sc) catch |err| {
+                if (err == error.Scenario) {
+                    const line = std.fmt.allocPrint(init.gpa, "shellfault: scenario: {s}\n", .{scenario.err_msg}) catch return 2;
+                    defer init.gpa.free(line);
+                    std.Io.File.stderr().writeStreamingAll(init.io, line) catch {};
+                    return 2;
+                }
                 if (err == error.ReferenceFailed) {
                     session.printReferenceFailed(init.io, run_opts);
                     return 2;
@@ -143,6 +197,12 @@ fn runReplay(gpa: std.mem.Allocator, io: std.Io, r: cli.ReplayOptions) u8 {
 
 /// Prints one line saying what failed for errors that have no dedicated message.
 fn reportSetupError(gpa: std.mem.Allocator, io: std.Io, err: anyerror, opts: cli.RunOptions) void {
+    if (err == error.Scenario) {
+        const msg = std.fmt.allocPrint(gpa, "shellfault: scenario: {s}\n", .{scenario.err_msg}) catch return;
+        defer gpa.free(msg);
+        std.Io.File.stderr().writeStreamingAll(io, msg) catch {};
+        return;
+    }
     const what: []const u8 = switch (err) {
         error.BadTrace => "cannot parse the trace",
         error.FileNotFound, error.ExecutableNotFound, error.AccessDenied => "cannot start the run",

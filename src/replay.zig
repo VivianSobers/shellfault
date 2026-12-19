@@ -4,6 +4,9 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 const session = @import("session.zig");
 const trial = @import("trial.zig");
+const scenario = @import("scenario.zig");
+const stubs = @import("stubs.zig");
+const state = @import("state.zig");
 const trace = @import("trace.zig");
 const manifest = @import("manifest.zig");
 const case = @import("case.zig");
@@ -23,7 +26,7 @@ pub const Options = struct {
     shell: ShellAt = .none,
 };
 
-pub const Error = error{ CaseUnreadable, FixtureChanged, BadCase };
+pub const Error = error{ ScenarioChanged, CaseUnreadable, FixtureChanged, BadCase };
 
 pub var err_detail: []const u8 = "";
 var err_detail_buf: [512]u8 = undefined;
@@ -143,6 +146,20 @@ pub fn run(gpa: Allocator, io: std.Io, opts: Options) !Result {
     for (rec.args) |a| try argv.append(gpa, try gpa.dupe(u8, a));
     const argv_owned = try argv.toOwnedSlice(gpa);
 
+    // The scenario must still be the one the case was recorded with.
+    var sc: ?*scenario.Scenario = null;
+    defer if (sc) |x| x.deinit(gpa);
+    if (rec.scenario) |path| {
+        sc = scenario.load(gpa, io, path) catch return fail("cannot load the scenario {s}: {s}", .{ path, scenario.err_msg }, error.ScenarioChanged);
+        if (rec.scenario_sha256) |want| {
+            if (!std.mem.eql(u8, want, &sc.?.sha256)) return fail("the scenario {s} changed since the case was recorded", .{path}, error.ScenarioChanged);
+        }
+    }
+    var base_env = try session.getSystemEnvMap(gpa);
+    errdefer base_env.deinit();
+    try stubs.setup(gpa, io, abs_replay, sc, rec.allow, &base_env);
+    const ignores = try state.ignoreList(gpa, sc);
+
     var ctx: session.Context = .{
         .session_dir = abs_replay,
         .preload_path = preload_path,
@@ -150,9 +167,11 @@ pub fn run(gpa: Allocator, io: std.Io, opts: Options) !Result {
         .abs_fixture = if (rec.fixture) |f| try gpa.dupe(u8, f) else null,
         .bash_exe = try gpa.dupe(u8, rec.bash_path),
         .argv = argv_owned,
-        .base_env = try session.getSystemEnvMap(gpa),
+        .base_env = base_env,
         .ref_ws = try gpa.dupe(u8, ""),
         .timeout_s = rec.timeout_s,
+        .state = .{ .ignores = ignores, .scenario = sc, .bash_exe = rec.bash_path, .timeout_s = rec.timeout_s },
+        .scenario = sc,
     };
     defer ctx.deinit(gpa);
     // Runs before ctx.deinit frees the slice that holds them.
@@ -186,6 +205,13 @@ pub fn run(gpa: Allocator, io: std.Io, opts: Options) !Result {
         .grace_ms = rec.grace_ms,
         .seed = rec.seed,
         .after_faulted = if (opts.shell == .crash) shell_hook.hook() else null,
+        .point = if (rec.file) |file| .{
+            .id = rec.boundary_id,
+            .file = file,
+            .line = rec.line orelse 0,
+            .funcs = rec.functions orelse "",
+            .command = rec.command orelse "",
+        } else null,
     });
     defer outcome.deinit(gpa);
     if (opts.shell == .recovery) openShell(gpa, outcome.ws, "at the end of recovery", io);

@@ -3,6 +3,9 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 const session = @import("session.zig");
+const state = @import("state.zig");
+const scenario = @import("scenario.zig");
+const stubs = @import("stubs.zig");
 const workspace = @import("workspace.zig");
 const supervise = @import("supervise.zig");
 const manifest = @import("manifest.zig");
@@ -76,6 +79,8 @@ pub const Options = struct {
     grace_ms: u32 = 2000,
     seed: u64 = 1,
     after_faulted: ?Hook = null,
+    /// The fault point as a scenario's check() hook sees it.
+    point: ?scenario.PointInfo = null,
 };
 
 pub const Outcome = struct {
@@ -117,6 +122,17 @@ pub const Reference = struct {
     stable: []const trace.Boundary,
 };
 
+fn phaseEnv(gpa: Allocator, io: std.Io, ref: Reference, ws: []const u8, ctl: []const u8, mode: []const u8, fault_env: ?[]const u8, opts: Options) !std.process.Environ.Map {
+    const phase_run = workspace.Run{ .root = "", .ws = ws, .ctl = ctl };
+    var env = try workspace.env(gpa, io, phase_run, &ref.ctx.base_env, opts.seed);
+    errdefer env.deinit();
+    try env.put("BASH_ENV", ref.ctx.preload_path);
+    try env.put("SF_MODE", mode);
+    try env.put("SF_MARK_END", "1");
+    if (fault_env) |f| try env.put("SF_FAULT", f);
+    return env;
+}
+
 fn runPhase(
     gpa: Allocator,
     io: std.Io,
@@ -128,13 +144,10 @@ fn runPhase(
     fault_env: ?[]const u8,
     opts: Options,
 ) !supervise.Result {
-    const phase_run = workspace.Run{ .root = "", .ws = ws, .ctl = ctl };
-    var env = try workspace.env(gpa, io, phase_run, &ref.ctx.base_env, opts.seed);
+    var env = try phaseEnv(gpa, io, ref, ws, ctl, mode, fault_env, opts);
     defer env.deinit();
-    try env.put("BASH_ENV", ref.ctx.preload_path);
-    try env.put("SF_MODE", mode);
-    try env.put("SF_MARK_END", "1");
-    if (fault_env) |f| try env.put("SF_FAULT", f);
+    const argv = try ref.ctx.runArgv(gpa, env.get("HOME") orelse "");
+    defer session.Context.freeRunArgv(gpa, argv);
 
     const stdout_path = try std.Io.Dir.path.join(gpa, &.{ ctl, "stdout.log" });
     defer gpa.free(stdout_path);
@@ -144,7 +157,7 @@ fn runPhase(
     defer gpa.free(marker);
 
     return supervise.run(gpa, .{
-        .argv = ref.ctx.argv,
+        .argv = argv,
         .env = &env,
         .cwd = ws,
         .stdout_path = stdout_path,
@@ -156,11 +169,49 @@ fn runPhase(
     });
 }
 
-fn buildManifest(gpa: Allocator, io: std.Io, ws: []const u8) !manifest.Manifest {
-    var real_buf: [std.Io.Dir.max_path_bytes]u8 = undefined;
-    var tokens_buf: [2][]const u8 = undefined;
-    const tokens = try session.getWsTokens(io, ws, &real_buf, &tokens_buf);
-    return manifest.build(gpa, io, ws, &workspace.default_ignores, tokens);
+/// The end state of the trial workspace, captured the way the reference runs were. Probes run with the
+/// environment of a run whose control directory is `ctl`.
+fn buildManifest(gpa: Allocator, io: std.Io, ref: Reference, ws: []const u8, ctl: []const u8, opts: Options) !manifest.Manifest {
+    var env = try phaseEnv(gpa, io, ref, ws, ctl, "recovery", null, opts);
+    defer env.deinit();
+    return state.capture(gpa, io, ref.ctx.state, ws, &.{}, &env, ctl);
+}
+
+/// The arguments of the failed call, the last field of a failure's fault record.
+fn failedArgs(detail: []const u8) []const u8 {
+    // name, call, kind, status, then the arguments.
+    var it = std.mem.splitScalar(u8, detail, '\t');
+    var i: usize = 0;
+    while (it.next()) |field| : (i += 1) {
+        if (i == 4) return field;
+    }
+    return "";
+}
+
+/// Whether an effect the scenario marks `once` was recorded more than once across both runs of a trial.
+fn onceRepeated(gpa: Allocator, io: std.Io, sc: *scenario.Scenario, faulted_ctl: []const u8, recovery_ctl: []const u8) !bool {
+    if (sc.once.len == 0) return false;
+    var text: std.ArrayList(u8) = .empty;
+    defer text.deinit(gpa);
+    for ([_][]const u8{ faulted_ctl, recovery_ctl }) |ctl| {
+        const path = try std.Io.Dir.path.join(gpa, &.{ ctl, "effects.log" });
+        defer gpa.free(path);
+        const part = std.Io.Dir.cwd().readFileAlloc(io, path, gpa, .limited(64 * 1024 * 1024)) catch continue;
+        defer gpa.free(part);
+        try text.appendSlice(gpa, part);
+        if (part.len > 0 and part[part.len - 1] != '\n') try text.append(gpa, '\n');
+    }
+    const effects = try stubs.parseJournal(gpa, text.items);
+    defer gpa.free(effects);
+    for (sc.once) |entry| {
+        var n: usize = 0;
+        for (effects) |e| {
+            if (!std.mem.eql(u8, e.cmd, entry.cmd)) continue;
+            if (try sc.findPattern(e.args, entry.match)) n += 1;
+        }
+        if (n > 1) return true;
+    }
+    return false;
 }
 
 /// Runs the trial named `name` (its directory under session/runs) with `fault` armed.
@@ -220,7 +271,7 @@ pub fn run(gpa: Allocator, io: std.Io, ref: Reference, name: []const u8, fault: 
     var faulted_changes: ?[]manifest.Change = null;
     errdefer if (faulted_changes) |c| manifest.freeChanges(gpa, c);
     if (fault == .fail and !faulted.timed_out) {
-        const fm = try buildManifest(gpa, io, created.ws);
+        const fm = try buildManifest(gpa, io, ref, created.ws, created.ctl, opts);
         defer fm.deinit(gpa);
         faulted_changes = try manifest.diff(gpa, ref.manifest, fm);
     }
@@ -232,12 +283,21 @@ pub fn run(gpa: Allocator, io: std.Io, ref: Reference, name: []const u8, fault: 
         recovery = try runPhase(gpa, io, ref, created.ws, recovery_ctl, recovery_run_id, "recovery", null, opts);
     }
 
-    const recovered = try buildManifest(gpa, io, created.ws);
+    const recovered = try buildManifest(gpa, io, ref, created.ws, recovery_ctl, opts);
     errdefer recovered.deinit(gpa);
     const recovered_changes = try manifest.diff(gpa, ref.manifest, recovered);
     errdefer manifest.freeChanges(gpa, recovered_changes);
 
-    const v = verdict.classify(.{
+    const sc = ref.ctx.scenario;
+    var optional = false;
+    if (sc) |x| if (fault == .fail and x.optional.len > 0) {
+        if (faulted_trace.fault) |f| {
+            optional = try x.matchesEffect(x.optional, fault.fail.name, failedArgs(f.detail));
+        }
+    };
+    const doubled = if (sc) |x| try onceRepeated(gpa, io, x, created.ctl, recovery_ctl) else false;
+
+    var v = verdict.classify(.{
         .mode = fault,
         .faulted_exit = faulted.exit,
         .faulted_timed_out = faulted.timed_out,
@@ -247,7 +307,21 @@ pub fn run(gpa: Allocator, io: std.Io, ref: Reference, name: []const u8, fault: 
         .recovery_timed_out = if (recovery) |r| r.timed_out else false,
         .recovered_changes = recovered_changes.len,
         .faulted_changes = if (faulted_changes) |c| c.len else 0,
+        .optional = optional,
+        .doubled = doubled,
     });
+    if (sc) |x| if (x.check_ref != null) {
+        const infos = try gpa.alloc(scenario.ChangeInfo, recovered_changes.len);
+        defer gpa.free(infos);
+        for (recovered_changes, infos) |ch, *info| info.* = .{ .path = ch.path, .what = @tagName(ch.what) };
+        if (try x.check(.{
+            .verdict = @tagName(v),
+            .mode = @tagName(@as(verdict.Mode, fault)),
+            .boundary = opts.point,
+            .command = if (fault == .fail) fault.fail.name else null,
+            .changes = infos,
+        })) |vname| v = verdict.Verdict.parse(vname).?;
+    };
 
     return Outcome{
         .root = created.root,
@@ -302,7 +376,7 @@ test "crash trial on a three-line script" {
     const out_dir = try std.Io.Dir.path.join(gpa, &.{ dir_path, "out" });
     defer gpa.free(out_dir);
 
-    var b = try session.baseline(gpa, io, .{ .script = script_path, .out = out_dir });
+    var b = try session.baseline(gpa, io, .{ .script = script_path, .out = out_dir }, null);
     defer b.deinit(gpa);
     defer session.deinitErrors(gpa);
 
