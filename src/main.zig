@@ -17,6 +17,8 @@ test {
     _ = @import("diverge.zig");
     _ = @import("trial.zig");
     _ = engine;
+    _ = @import("case.zig");
+    _ = @import("textdiff.zig");
 }
 
 pub fn main(init: std.process.Init) u8 {

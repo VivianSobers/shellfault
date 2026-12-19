@@ -8,6 +8,9 @@ const trace = @import("trace.zig");
 const points = @import("points.zig");
 const verdict = @import("verdict.zig");
 const supervise = @import("supervise.zig");
+const case = @import("case.zig");
+const manifest = @import("manifest.zig");
+const workspace = @import("workspace.zig");
 
 pub const Out = struct {
     gpa: Allocator,
@@ -163,6 +166,188 @@ pub fn printTrialLine(out: Out, script: []const u8, number: usize, mode: verdict
     }
 }
 
+/// Facts about the session that every case records.
+pub const CaseContext = struct {
+    fixture_sha: [64]u8,
+    bash_info: []const u8,
+    bash_version: []const u8,
+    bash_path: []const u8,
+    uname: case.Uname,
+    env: []case.EnvVar,
+    ref_tokens_buf: [2][]const u8 = undefined,
+    ref_real_buf: [std.Io.Dir.max_path_bytes]u8 = undefined,
+    ref_tokens: []const []const u8 = &.{},
+    ref_manifest_text: []u8,
+    ref_trace_text: []const u8,
+
+    pub fn deinit(self: *CaseContext, gpa: Allocator) void {
+        gpa.free(self.bash_info);
+        gpa.free(self.env);
+        gpa.free(self.ref_manifest_text);
+    }
+};
+
+/// `$BASH_VERSION` and `$BASH` (its full path) of the Bash that runs the target, one per line, or
+/// "unknown".
+pub fn bashVersion(gpa: Allocator, io: std.Io, ctx: *const session.Context) []const u8 {
+    const out_path = std.Io.Dir.path.join(gpa, &.{ ctx.session_dir, "bash-version.out" }) catch return gpa.dupe(u8, "unknown") catch "";
+    defer gpa.free(out_path);
+    const err_path = std.Io.Dir.path.join(gpa, &.{ ctx.session_dir, "bash-version.err" }) catch return gpa.dupe(u8, "unknown") catch "";
+    defer gpa.free(err_path);
+    const res = supervise.run(gpa, .{
+        .argv = &.{ ctx.bash_exe, "-c", "printf '%s\\n%s' \"$BASH_VERSION\" \"$BASH\"" },
+        .env = &ctx.base_env,
+        .cwd = ctx.session_dir,
+        .stdout_path = out_path,
+        .stderr_path = err_path,
+        .timeout_ms = 10_000,
+        .run_id = "bash-version",
+    }) catch return gpa.dupe(u8, "unknown") catch "";
+    _ = res;
+    const text = std.Io.Dir.cwd().readFileAlloc(io, out_path, gpa, .limited(256)) catch return gpa.dupe(u8, "unknown") catch "";
+    std.Io.Dir.cwd().deleteFile(io, out_path) catch {};
+    std.Io.Dir.cwd().deleteFile(io, err_path) catch {};
+    if (text.len == 0) {
+        gpa.free(text);
+        return gpa.dupe(u8, "unknown") catch "";
+    }
+    return text;
+}
+
+pub fn initCaseContext(gpa: Allocator, io: std.Io, b: *const session.Baseline, cc: *CaseContext) !void {
+    cc.fixture_sha = try case.fixtureHash(gpa, io, b.ctx.abs_fixture);
+    cc.bash_info = bashVersion(gpa, io, &b.ctx);
+    const nl = std.mem.indexOfScalar(u8, cc.bash_info, '\n');
+    cc.bash_version = if (nl) |i| cc.bash_info[0..i] else cc.bash_info;
+    cc.bash_path = if (nl) |i| cc.bash_info[i + 1 ..] else b.ctx.bash_exe;
+    if (cc.bash_path.len == 0) cc.bash_path = b.ctx.bash_exe;
+    cc.uname = .{};
+    cc.uname.get();
+    cc.env = try case.snapshotEnv(gpa, &b.ctx.base_env);
+    cc.ref_tokens = try session.getWsTokens(io, b.ctx.ref_ws, &cc.ref_real_buf, &cc.ref_tokens_buf);
+    cc.ref_manifest_text = try case.manifestText(gpa, b.reference);
+    cc.ref_trace_text = b.trace_text;
+}
+
+/// Writes the case directory for a finished trial and returns its path.
+pub fn writeCase(
+    gpa: Allocator,
+    io: std.Io,
+    opts: cli.RunOptions,
+    b: *const session.Baseline,
+    cc: *const CaseContext,
+    number: usize,
+    p: Planned,
+    outcome: *const trial.Outcome,
+    grace_ms: u32,
+) ![]u8 {
+    const mode_name = @tagName(@as(verdict.Mode, p.fault));
+    var what_buf: [128]u8 = undefined;
+    var point_buf: [64]u8 = undefined;
+    const what: []const u8, const point: []const u8 = switch (p.fault) {
+        .crash => |c| .{ @tagName(c.signal), c.point },
+        .fail => |f| .{
+            std.fmt.bufPrint(&what_buf, "{s}#{d}", .{ f.name, f.call }) catch f.name,
+            std.fmt.bufPrint(&point_buf, "{s}", .{@tagName(f.kind)}) catch "",
+        },
+    };
+    const name = try case.dirName(gpa, number, mode_name, what, point);
+    defer gpa.free(name);
+    const dir_path = try std.Io.Dir.path.join(gpa, &.{ b.ctx.session_dir, "cases", name });
+    errdefer gpa.free(dir_path);
+    try std.Io.Dir.cwd().createDirPath(io, dir_path);
+    var dir = try std.Io.Dir.cwd().openDir(io, dir_path, .{});
+    defer dir.close(io);
+
+    const sha_line = try std.fmt.allocPrint(gpa, "{s}\n", .{cc.fixture_sha});
+    defer gpa.free(sha_line);
+    try case.writeFile(io, dir, "fixture.sha256", sha_line);
+
+    const trace_path = try std.Io.Dir.path.join(gpa, &.{ outcome.faulted_ctl, "trace.log" });
+    defer gpa.free(trace_path);
+    const trace_text = std.Io.Dir.cwd().readFileAlloc(io, trace_path, gpa, .limited(256 * 1024 * 1024)) catch try gpa.dupe(u8, "");
+    defer gpa.free(trace_text);
+    try case.writeFile(io, dir, "trace.log", case.traceUpToFault(trace_text));
+
+    const faulted_out = try case.combinedOutput(gpa, io, outcome.faulted_ctl);
+    defer gpa.free(faulted_out);
+    try case.writeFile(io, dir, "faulted.out", faulted_out);
+    const recovery_out = try case.combinedOutput(gpa, io, outcome.recovery_ctl);
+    defer gpa.free(recovery_out);
+    try case.writeFile(io, dir, "recovery.out", recovery_out);
+
+    const state_text = try case.manifestText(gpa, outcome.recovered);
+    defer gpa.free(state_text);
+    try case.writeFile(io, dir, "state.manifest", state_text);
+
+    var got_real_buf: [std.Io.Dir.max_path_bytes]u8 = undefined;
+    var got_tokens_buf: [2][]const u8 = undefined;
+    const got_tokens = try session.getWsTokens(io, outcome.ws, &got_real_buf, &got_tokens_buf);
+    const diff_text = try case.stateDiff(gpa, io, outcome.recovered_changes, b.ctx.ref_ws, cc.ref_tokens, outcome.ws, got_tokens);
+    defer gpa.free(diff_text);
+    try case.writeFile(io, dir, "state.diff", diff_text);
+
+    try case.writeFile(io, dir, "reference.manifest", cc.ref_manifest_text);
+    try case.writeFile(io, dir, "reference.trace", cc.ref_trace_text);
+
+    if (opts.keep) {
+        const ws_copy = try std.Io.Dir.path.join(gpa, &.{ dir_path, "workspace" });
+        defer gpa.free(ws_copy);
+        _ = try workspace.cloneTree(outcome.ws, ws_copy);
+    }
+
+    const changes = try case.changeRecords(gpa, outcome.recovered_changes);
+    defer gpa.free(changes);
+    const faulted_exit = try case.exitText(gpa, outcome.faulted.exit);
+    defer gpa.free(faulted_exit);
+    const recovery_exit: ?[]u8 = if (outcome.recovery) |r| try case.exitText(gpa, r.exit) else null;
+    defer if (recovery_exit) |t| gpa.free(t);
+
+    var rec: case.Record = .{
+        .shellfault_version = case.version,
+        .git_commit = case.commit,
+        .bash_path = cc.bash_path,
+        .bash_version = cc.bash_version,
+        .os = cc.uname.os(),
+        .kernel = cc.uname.kernel(),
+        .machine = cc.uname.machine(),
+        .number = number,
+        .mode = mode_name,
+        .verdict = @tagName(outcome.verdict),
+        .boundary_id = if (p.boundary) |bd| bd.id else "end",
+        .faulted_exit = faulted_exit,
+        .recovery_exit = recovery_exit,
+        .script = b.ctx.abs_script,
+        .args = b.ctx.argv[2..],
+        .fixture = b.ctx.abs_fixture,
+        .seed = 1,
+        .sample_seed = if (opts.selection == .sample) opts.seed else null,
+        .timeout_s = b.ctx.timeout_s,
+        .grace_ms = grace_ms,
+        .changes = changes,
+        .environment = cc.env,
+    };
+    if (p.boundary) |bd| {
+        rec.file = bd.source;
+        rec.line = bd.line;
+        rec.functions = bd.funcs;
+        rec.command = bd.command;
+    }
+    switch (p.fault) {
+        .crash => |c| rec.signal = @tagName(c.signal),
+        .fail => |f| rec.failure = .{
+            .command = f.name,
+            .call = f.call,
+            .kind = @tagName(f.kind),
+            .status = f.status,
+            .paths = f.paths,
+            .expected_id = f.expected_id,
+        },
+    }
+    try case.writeJson(gpa, io, dir, rec);
+    return dir_path;
+}
+
 /// Runs a whole session and returns the exit status.
 pub fn run(gpa: Allocator, io: std.Io, opts: cli.RunOptions, b: *session.Baseline) !u8 {
     const out = Out{ .gpa = gpa, .io = io };
@@ -199,6 +384,11 @@ pub fn run(gpa: Allocator, io: std.Io, opts: cli.RunOptions, b: *session.Baselin
         .stable = b.stable,
     };
 
+    var cc: CaseContext = undefined;
+    try initCaseContext(gpa, io, b, &cc);
+    defer cc.deinit(gpa);
+    const trial_opts: trial.Options = .{};
+
     var number: usize = 0;
     if (opts.mode == .crash or opts.mode == .both) {
         const sel = try selectCrashPoints(gpa, b, opts);
@@ -211,11 +401,16 @@ pub fn run(gpa: Allocator, io: std.Io, opts: cli.RunOptions, b: *session.Baselin
             number += 1;
             const name = try std.fmt.allocPrint(gpa, "trial-{d:0>4}", .{number});
             defer gpa.free(name);
-            var outcome = try trial.run(gpa, io, ref, name, p.fault, .{});
+            var outcome = try trial.run(gpa, io, ref, name, p.fault, trial_opts);
             defer outcome.deinit(gpa);
             printTrialLine(out, b.ctx.abs_script, number, .crash, outcome.verdict, @tagName(opts.signal), p);
             crash_summary.add(outcome.verdict);
             summary.add(outcome.verdict);
+            if (outcome.verdict != .PASS) {
+                const case_dir = try writeCase(gpa, io, opts, b, &cc, number, p, &outcome, trial_opts.grace_ms);
+                gpa.free(case_dir);
+            }
+            std.Io.Dir.cwd().deleteTree(io, outcome.root) catch {};
         }
         const counts = try formatCounts(gpa, crash_summary);
         defer gpa.free(counts);
@@ -228,7 +423,11 @@ pub fn run(gpa: Allocator, io: std.Io, opts: cli.RunOptions, b: *session.Baselin
     }
 
     const findings = summary.findings + @intFromBool(rerun_finding);
-    out.print("findings: {d}\n", .{findings});
+    if (summary.trials - summary.counts[@intFromEnum(verdict.Verdict.PASS)] > 0) {
+        out.print("findings: {d} (cases in {s}/cases)\n", .{ findings, b.ctx.session_dir });
+    } else {
+        out.print("findings: {d}\n", .{findings});
+    }
     return if (findings > 0) 1 else 0;
 }
 

@@ -26,6 +26,7 @@ pub const RunOptions = struct {
     selection: Selection = .default,
     sample_n: usize = 0,
     seed: ?u64 = null,
+    keep: bool = false,
 };
 
 pub const Selection = enum {
@@ -140,6 +141,8 @@ pub fn parse(gpa: Allocator, argv: []const []const u8) !Options {
             };
         } else if (try optValue(argv, &i, "--mode", "-m")) |v| {
             run_opts.mode = try parseEnumArg(Mode, "mode", v);
+        } else if (std.mem.eql(u8, arg, "--keep")) {
+            run_opts.keep = true;
         } else if (std.mem.eql(u8, arg, "--exhaustive")) {
             run_opts.selection = .exhaustive;
         } else if (try optValue(argv, &i, "--sample", null)) |v| {
