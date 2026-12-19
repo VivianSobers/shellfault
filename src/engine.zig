@@ -179,11 +179,14 @@ pub const CaseContext = struct {
     ref_tokens: []const []const u8 = &.{},
     ref_manifest_text: []u8,
     ref_trace_text: []const u8,
+    /// IDs of the boundaries both reference runs agreed on, one per line.
+    ref_stable_text: []u8,
 
     pub fn deinit(self: *CaseContext, gpa: Allocator) void {
         gpa.free(self.bash_info);
         gpa.free(self.env);
         gpa.free(self.ref_manifest_text);
+        gpa.free(self.ref_stable_text);
     }
 };
 
@@ -227,6 +230,13 @@ pub fn initCaseContext(gpa: Allocator, io: std.Io, b: *const session.Baseline, c
     cc.ref_tokens = try session.getWsTokens(io, b.ctx.ref_ws, &cc.ref_real_buf, &cc.ref_tokens_buf);
     cc.ref_manifest_text = try case.manifestText(gpa, b.reference);
     cc.ref_trace_text = b.trace_text;
+    var ids: std.ArrayList(u8) = .empty;
+    errdefer ids.deinit(gpa);
+    for (b.stable) |bd| {
+        try ids.appendSlice(gpa, bd.id);
+        try ids.append(gpa, '\n');
+    }
+    cc.ref_stable_text = try ids.toOwnedSlice(gpa);
 }
 
 /// Writes the case directory for a finished trial and returns its path.
@@ -289,6 +299,7 @@ pub fn writeCase(
 
     try case.writeFile(io, dir, "reference.manifest", cc.ref_manifest_text);
     try case.writeFile(io, dir, "reference.trace", cc.ref_trace_text);
+    try case.writeFile(io, dir, "reference.stable", cc.ref_stable_text);
 
     if (opts.keep) {
         const ws_copy = try std.Io.Dir.path.join(gpa, &.{ dir_path, "workspace" });

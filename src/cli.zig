@@ -36,11 +36,62 @@ pub const Selection = enum {
     sample,
 };
 
+pub const ShellAt = enum {
+    none,
+    crash,
+    recovery,
+};
+
+pub const ReplayOptions = struct {
+    case_dir: []const u8,
+    shell: ShellAt = .none,
+};
+
 pub const Options = union(enum) {
     version,
     points: RunOptions,
     run: RunOptions,
+    replay: ReplayOptions,
+    report: []const u8,
 };
+
+fn parseReplay(argv: []const []const u8) !Options {
+    var opts: ?ReplayOptions = null;
+    var shell: ShellAt = .none;
+    for (argv[1..]) |arg| {
+        if (std.mem.eql(u8, arg, "--shell")) {
+            shell = .recovery;
+        } else if (std.mem.startsWith(u8, arg, "--shell=")) {
+            shell = try parseEnumArg(ShellAt, "shell point", arg["--shell=".len..]);
+            if (shell == .none) {
+                err_msg = "--shell takes crash or recovery";
+                return error.Usage;
+            }
+        } else if (std.mem.startsWith(u8, arg, "-")) {
+            err_msg = std.fmt.bufPrint(&err_msg_buf, "unknown option: {s}", .{arg}) catch "unknown option";
+            return error.Usage;
+        } else if (opts == null) {
+            opts = .{ .case_dir = arg };
+        } else {
+            err_msg = std.fmt.bufPrint(&err_msg_buf, "unexpected argument: {s}", .{arg}) catch "unexpected argument";
+            return error.Usage;
+        }
+    }
+    var o = opts orelse {
+        err_msg = "missing case directory";
+        return error.Usage;
+    };
+    o.shell = shell;
+    return .{ .replay = o };
+}
+
+fn parseReport(argv: []const []const u8) !Options {
+    if (argv.len != 2 or std.mem.startsWith(u8, argv[1], "-")) {
+        err_msg = "usage: shellfault report DIR";
+        return error.Usage;
+    }
+    return .{ .report = argv[1] };
+}
 
 fn parseEnumArg(comptime E: type, what: []const u8, text: []const u8) !E {
     return std.meta.stringToEnum(E, text) orelse {
@@ -83,6 +134,9 @@ pub fn parse(gpa: Allocator, argv: []const []const u8) !Options {
     if (std.mem.eql(u8, cmd, "--version") or std.mem.eql(u8, cmd, "-v") or std.mem.eql(u8, cmd, "version")) {
         return .version;
     }
+
+    if (std.mem.eql(u8, cmd, "replay")) return parseReplay(argv);
+    if (std.mem.eql(u8, cmd, "report")) return parseReport(argv);
 
     const is_run = std.mem.eql(u8, cmd, "run");
     const is_points = std.mem.eql(u8, cmd, "points");
@@ -223,4 +277,11 @@ test "parses mode and signal" {
 test "invalid signal is a usage error" {
     const argv = [_][]const u8{ "run", "--signal", "STOP", "s.sh" };
     try std.testing.expectError(error.Usage, parse(std.testing.allocator, &argv));
+}
+
+test "parses replay with a shell point" {
+    const argv = [_][]const u8{ "replay", "cases/0001-crash-KILL-2", "--shell=crash" };
+    const opts = try parse(std.testing.allocator, &argv);
+    try std.testing.expectEqualStrings("cases/0001-crash-KILL-2", opts.replay.case_dir);
+    try std.testing.expectEqual(ShellAt.crash, opts.replay.shell);
 }

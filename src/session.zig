@@ -203,7 +203,7 @@ fn recordRefFailure(gpa: Allocator, io: std.Io, exit: supervise.Exit, stderr_pat
     }
 }
 
-fn getSystemEnvMap(gpa: Allocator) !std.process.Environ.Map {
+pub fn getSystemEnvMap(gpa: Allocator) !std.process.Environ.Map {
     var map = std.process.Environ.Map.init(gpa);
     errdefer map.deinit();
 
