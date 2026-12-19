@@ -18,3 +18,17 @@ setup() {
   [ "$status" -eq 0 ]
   [[ "$output" == *"findings: 0"* ]]
 }
+
+@test "in place config: a half-written append is repeated on recovery" {
+  run sf run --mode crash --fixture "${CORPUS_DIR}/in-place-config/fixture" --out "${BATS_TEST_TMPDIR}/out" "${CORPUS_DIR}/in-place-config/buggy.sh"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"DRIFT    crash KILL"*"echo \"port=8080\" >> app.conf"* ]]
+  local diffs=("${BATS_TEST_TMPDIR}"/out/session-*/cases/*/state.diff)
+  grep -q '^+# added by setup$' "${diffs[0]}"
+}
+
+@test "in place config: write to a temporary file and rename passes" {
+  run sf run --mode crash --fixture "${CORPUS_DIR}/in-place-config/fixture" --out "${BATS_TEST_TMPDIR}/out" "${CORPUS_DIR}/in-place-config/fixed.sh"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"findings: 0"* ]]
+}
