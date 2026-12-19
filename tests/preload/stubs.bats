@@ -37,7 +37,7 @@ run_stubbed() {
   (
     cd "$WORK" || exit 1
     PATH="$BIN:$PATH" SF_CTL="$TEST_CTL" SF_STUBS="$stub_list" SF_STUBS_DIR="$STUBS" \
-      BASH_ENV="$REPO_ROOT/src/preload.bash" "$bash_bin" "$script_path"
+      BASH_ENV="$REPO_ROOT/src/preload.bash" "$bash_bin" "$script_path" < /dev/null
   )
 }
 
@@ -160,7 +160,7 @@ STUB
     (
       cd "$WORK" || exit 1
       PATH="$BIN:$PATH" SF_CTL="$TEST_CTL" SF_STUBS="curl" SF_STUBS_DIR="$STUBS" SF_FAULT="fail:curl:2:before:6:" \
-        BASH_ENV="$REPO_ROOT/src/preload.bash" "$bash_bin" "$script"
+        BASH_ENV="$REPO_ROOT/src/preload.bash" "$bash_bin" "$script" < /dev/null
     ) 2>/dev/null
     [ "$(cat "$WORK/log")" = "failed 6" ]
     [ "$(grep -c '^curl' "$TEST_CTL/effects.log")" = "1" ]
