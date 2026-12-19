@@ -220,6 +220,23 @@ run_faulted() {
   done
 }
 
+@test "failure after: the call runs, then reports an error" {
+  local script="$BATS_TEST_TMPDIR/script.sh"
+  mkscript "$script" \
+    "set -e" \
+    "touch one" \
+    "echo unreachable >> out"
+
+  for bash_bin in $(get_bashes); do
+    rm -f "$WORK"/one "$WORK/out"
+    local status=0
+    run_faulted "$bash_bin" "$script" "fail:touch:1:after:3:" || status=$?
+    [ "$status" -eq 3 ]
+    [ -e "$WORK/one" ]
+    [ ! -e "$WORK/out" ]
+  done
+}
+
 @test "failure covers calls by absolute path" {
   local touch_path
   touch_path="$(command -v touch)"
