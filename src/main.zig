@@ -27,6 +27,7 @@ test {
     _ = scenario;
     _ = @import("state.zig");
     _ = @import("stubs.zig");
+    _ = @import("contain.zig");
 }
 
 /// Loads `-f FILE`, or `./shellfault.lua` when it exists, and fills in the script from it. Returns null
@@ -197,6 +198,14 @@ fn runReplay(gpa: std.mem.Allocator, io: std.Io, r: cli.ReplayOptions) u8 {
 
 /// Prints one line saying what failed for errors that have no dedicated message.
 fn reportSetupError(gpa: std.mem.Allocator, io: std.Io, err: anyerror, opts: cli.RunOptions) void {
+    if (err == error.RootWithoutContainment) {
+        std.Io.File.stderr().writeStreamingAll(io, "shellfault: refusing to run as root without containment; pass --unsafe to run anyway\n") catch {};
+        return;
+    }
+    if (err == error.MissingImage) {
+        std.Io.File.stderr().writeStreamingAll(io, "shellfault: --contain container needs --image\n") catch {};
+        return;
+    }
     if (err == error.Scenario) {
         const msg = std.fmt.allocPrint(gpa, "shellfault: scenario: {s}\n", .{scenario.err_msg}) catch return;
         defer gpa.free(msg);

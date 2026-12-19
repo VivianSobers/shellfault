@@ -9,6 +9,7 @@ const points = @import("points.zig");
 const state = @import("state.zig");
 const scenario_mod = @import("scenario.zig");
 const stubs = @import("stubs.zig");
+const contain = @import("contain.zig");
 
 const preload_bash = @embedFile("preload.bash");
 
@@ -33,6 +34,10 @@ pub const Context = struct {
     /// How end states are captured: ignore rules, the scenario's normalizers and probes.
     state: state.Settings,
     scenario: ?*scenario_mod.Scenario = null,
+    /// The containment backend every run of the session uses.
+    contain: contain.Plan = .{},
+    /// What the first reference run wrote outside its workspace; trials report only other paths.
+    ref_escapes: []contain.Escape = &.{},
 
     /// The command line for one run, with "$HOME" in arguments replaced by that run's home.
     pub fn runArgv(self: *const Context, gpa: Allocator, home: []const u8) ![][]const u8 {
@@ -49,6 +54,8 @@ pub const Context = struct {
     }
 
     pub fn deinit(self: *Context, gpa: Allocator) void {
+        self.contain.deinit(gpa);
+        contain.freeEscapes(gpa, self.ref_escapes);
         gpa.free(self.state.ignores);
         gpa.free(self.session_dir);
         gpa.free(self.preload_path);
@@ -368,6 +375,51 @@ pub fn isInsideOrEqual(child_path: []const u8, parent_path: []const u8) bool {
 }
 
 /// Runs one reference-style run (no fault) in `run` and captures its state.
+/// Runs one process of the session under its containment backend. `root` holds the run's files. Paths a
+/// container run added or removed outside the session are appended to `escapes_out`.
+pub fn superviseContained(
+    gpa: Allocator,
+    io: std.Io,
+    ctx: *const Context,
+    root: []const u8,
+    ws: []const u8,
+    spec: supervise.Spec,
+    escapes_out: ?*std.ArrayList(contain.Escape),
+) !supervise.Result {
+    var s = spec;
+    const argv = try contain.wrapArgv(gpa, io, ctx.contain, spec.argv, root, ctx.session_dir, ctx.abs_script, ws, spec.env, spec.run_id);
+    defer contain.freeArgv(gpa, argv);
+    s.argv = argv;
+    var prepared: ?contain.Prepared = null;
+    defer if (prepared) |*p| p.deinit(gpa);
+    if (ctx.contain.backend == .unshare) {
+        prepared = try contain.prepare(gpa, io, ctx.contain, ctx.contain.dirs, root);
+        s.contain = &prepared.?;
+    }
+    const res = try supervise.run(gpa, s);
+    switch (ctx.contain.backend) {
+        .unshare => contain.unlockWorkDirs(gpa, io, root),
+        .container => {
+            var scratch: std.ArrayList(contain.Escape) = .empty;
+            defer scratch.deinit(gpa);
+            const out = escapes_out orelse &scratch;
+            contain.finishContainer(gpa, io, ctx.contain, spec.run_id, out);
+            if (escapes_out == null) for (scratch.items) |e| gpa.free(e.path);
+        },
+        else => {},
+    }
+    return res;
+}
+
+/// Everything a run wrote or removed outside its workspace: the overlay upper layers under `root` plus
+/// what a container backend reported.
+pub fn collectEscapes(gpa: Allocator, io: std.Io, ctx: *const Context, root: []const u8, from_container: *std.ArrayList(contain.Escape)) ![]contain.Escape {
+    const listed = try contain.escapes(gpa, io, ctx.contain, root);
+    defer gpa.free(listed);
+    try from_container.appendSlice(gpa, listed);
+    return from_container.toOwnedSlice(gpa);
+}
+
 fn referenceRun(
     gpa: Allocator,
     io: std.Io,
@@ -376,6 +428,7 @@ fn referenceRun(
     run_id: []const u8,
     extra_tokens: []const []const u8,
     out_manifest: *?manifest.Manifest,
+    escapes_out: ?*std.ArrayList(contain.Escape),
 ) !supervise.Result {
     var env = try workspace.env(gpa, io, run, &ctx.base_env, 1);
     defer env.deinit();
@@ -391,7 +444,7 @@ fn referenceRun(
     const argv = try ctx.runArgv(gpa, env.get("HOME") orelse "");
     defer Context.freeRunArgv(gpa, argv);
 
-    const res = try supervise.run(gpa, .{
+    const res = try superviseContained(gpa, io, ctx, run.root, run.ws, .{
         .argv = argv,
         .env = &env,
         .cwd = run.ws,
@@ -399,7 +452,7 @@ fn referenceRun(
         .stderr_path = stderr_path,
         .timeout_ms = ctx.timeout_s * 1000,
         .run_id = run_id,
-    });
+    }, escapes_out);
     if (!res.timed_out and res.exit == .code and res.exit.code == 0) {
         out_manifest.* = try state.capture(gpa, io, ctx.state, run.ws, extra_tokens, &env, run.ctl);
     }
@@ -542,6 +595,26 @@ pub fn baseline(gpa: Allocator, io: std.Io, opts: cli.RunOptions, sc: ?*scenario
     const ignores = try state.ignoreList(gpa, sc);
     errdefer gpa.free(ignores);
 
+    const cs = try contain.setup(gpa, io, session_dir, .{
+        .backend = if (opts.contain) |c| switch (c) {
+            .none => .none,
+            .unshare => .unshare,
+            .container => .container,
+            .sandbox => .sandbox,
+        } else null,
+        .image = opts.image,
+        .unsafe = opts.unsafe,
+    });
+    var plan = cs.plan;
+    errdefer plan.deinit(gpa);
+    if (cs.decision.fell_back) {
+        const want = if (opts.contain) |c| @tagName(c) else @tagName(contain.defaultBackend(@import("builtin").os.tag));
+        const line = try std.fmt.allocPrint(gpa, "shellfault: warning: containment {s} is not available ({s}); running without containment\n", .{ want, contain.warning });
+        defer gpa.free(line);
+        std.Io.File.stderr().writeStreamingAll(io, line) catch {};
+    }
+    if (cs.decision.refuse) return error.RootWithoutContainment;
+
     // The context the reference runs share with every later run of the session.
     var ctx: Context = .{
         .session_dir = session_dir,
@@ -555,6 +628,7 @@ pub fn baseline(gpa: Allocator, io: std.Io, opts: cli.RunOptions, sc: ?*scenario
         .timeout_s = opts.timeout_s,
         .state = .{ .ignores = ignores, .scenario = sc, .bash_exe = bash_exe, .timeout_s = opts.timeout_s },
         .scenario = sc,
+        .contain = plan,
     };
 
     const ref1_run_id = try makeRunId(gpa, session_dir, "ref1");
@@ -567,9 +641,14 @@ pub fn baseline(gpa: Allocator, io: std.Io, opts: cli.RunOptions, sc: ?*scenario
     // Run 1: ref1
     const ref1 = try workspace.create(gpa, io, session_dir, "ref1", abs_fixture);
     defer ref1.deinit(gpa);
+    var ref1_container_escapes: std.ArrayList(contain.Escape) = .empty;
+    defer {
+        for (ref1_container_escapes.items) |e| gpa.free(e.path);
+        ref1_container_escapes.deinit(gpa);
+    }
 
     var ref1_m: ?manifest.Manifest = null;
-    const res1 = try referenceRun(gpa, io, &ctx, ref1, ref1_run_id, &.{}, &ref1_m);
+    const res1 = try referenceRun(gpa, io, &ctx, ref1, ref1_run_id, &.{}, &ref1_m, &ref1_container_escapes);
     if (res1.timed_out or res1.exit != .code or res1.exit.code != 0) {
         const ref1_stderr = try std.Io.Dir.path.join(gpa, &.{ ref1.ctl, "stderr.log" });
         defer gpa.free(ref1_stderr);
@@ -587,6 +666,9 @@ pub fn baseline(gpa: Allocator, io: std.Io, opts: cli.RunOptions, sc: ?*scenario
     const ref1_trace = try trace.parse(gpa, ref1_trace_text);
     errdefer ref1_trace.deinit(gpa);
 
+    ctx.ref_escapes = try collectEscapes(gpa, io, &ctx, ref1.root, &ref1_container_escapes);
+    errdefer contain.freeEscapes(gpa, ctx.ref_escapes);
+
     var ref1_real_buf: [std.Io.Dir.max_path_bytes]u8 = undefined;
     var ref1_tokens_buf: [2][]const u8 = undefined;
     const ref1_tokens = try getWsTokens(io, ref1.ws, &ref1_real_buf, &ref1_tokens_buf);
@@ -596,7 +678,7 @@ pub fn baseline(gpa: Allocator, io: std.Io, opts: cli.RunOptions, sc: ?*scenario
     defer ref2.deinit(gpa);
 
     var ref2_m: ?manifest.Manifest = null;
-    const res2 = try referenceRun(gpa, io, &ctx, ref2, ref2_run_id, &.{}, &ref2_m);
+    const res2 = try referenceRun(gpa, io, &ctx, ref2, ref2_run_id, &.{}, &ref2_m, null);
     if (res2.timed_out or res2.exit != .code or res2.exit.code != 0) {
         const ref2_stderr = try std.Io.Dir.path.join(gpa, &.{ ref2.ctl, "stderr.log" });
         defer gpa.free(ref2_stderr);
@@ -637,7 +719,7 @@ pub fn baseline(gpa: Allocator, io: std.Io, opts: cli.RunOptions, sc: ?*scenario
     defer rerun_run.deinit(gpa);
 
     var rerun_m: ?manifest.Manifest = null;
-    const res_rerun = try referenceRun(gpa, io, &ctx, rerun_run, rerun_run_id, ref1_tokens, &rerun_m);
+    const res_rerun = try referenceRun(gpa, io, &ctx, rerun_run, rerun_run_id, ref1_tokens, &rerun_m, null);
 
     var rerun_finding: ?RerunFinding = null;
     if (res_rerun.timed_out or res_rerun.exit != .code or res_rerun.exit.code != 0) {
