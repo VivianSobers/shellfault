@@ -120,7 +120,7 @@ pub fn build(b: *std.Build) void {
     test_build_step.dependOn(&b.addInstallArtifact(unit_tests, .{}).step);
 
     const e2e_step = b.step("e2e", "Run e2e tests");
-    const bats_cmd = b.addSystemCommand(&.{ "bats", "tests/e2e" });
+    const bats_cmd = b.addSystemCommand(&.{ "bats", "--print-output-on-failure", "tests/e2e" });
     bats_cmd.setCwd(b.path("."));
     bats_cmd.step.dependOn(b.getInstallStep());
     e2e_step.dependOn(&bats_cmd.step);

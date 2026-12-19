@@ -29,7 +29,7 @@ if [ -z "${SF_TEST_BASHES:-}" ]; then
   exit 1
 fi
 
-run_step "bats tests/preload" bats tests/preload
+run_step "bats tests/preload" bats --print-output-on-failure tests/preload
 
 echo "==> shellcheck"
 shell_files=()
