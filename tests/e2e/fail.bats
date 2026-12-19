@@ -47,3 +47,19 @@ setup() {
   grep -q '"verdict": "SILENT"' "${cases[0]}/case.json"
   grep -q '"command": "cp"' "${cases[0]}/case.json"
 }
+
+@test "both modes run by default, each with its own summary" {
+  mkscript "two.sh" $'set -euo pipefail\nmkdir -p out\ntouch out/a'
+  run sf run --out "${BATS_TEST_TMPDIR}/out" "${BATS_TEST_TMPDIR}/two.sh"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"PASS     crash KILL"* ]]
+  [[ "$output" == *"PASS     fail  touch#1"* ]]
+  [[ "$output" == *$'\ncrash: 4 trials: 4 PASS\n'* ]]
+  [[ "$output" == *$'\nfail (before): 2 trials: 2 PASS\n'* ]]
+  # Trial numbers carry on from crash to fail, so case directories never collide.
+  local first_fail
+  first_fail="$(grep -n 'fail  ' <<<"$output" | head -1 | cut -d: -f1)"
+  local last_crash
+  last_crash="$(grep -n 'crash KILL' <<<"$output" | tail -1 | cut -d: -f1)"
+  [ "$first_fail" -gt "$last_crash" ]
+}
