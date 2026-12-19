@@ -32,3 +32,16 @@ setup() {
   [ "$status" -eq 0 ]
   [[ "$output" == *"findings: 0"* ]]
 }
+
+@test "hidden set -e: failures inside a condition and a substitution are silent" {
+  run sf run --mode fail --fixture "${CORPUS_DIR}/hidden-set-e/fixture" --out "${BATS_TEST_TMPDIR}/out" "${CORPUS_DIR}/hidden-set-e/buggy.sh"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"SILENT   fail  cp#1"* ]]
+  [[ "$output" == *"SILENT   fail  cat#1"* ]]
+}
+
+@test "hidden set -e: failures that stop the script pass" {
+  run sf run --mode fail --fixture "${CORPUS_DIR}/hidden-set-e/fixture" --out "${BATS_TEST_TMPDIR}/out" "${CORPUS_DIR}/hidden-set-e/fixed.sh"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"findings: 0"* ]]
+}
