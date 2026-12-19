@@ -8,7 +8,7 @@ setup() {
 @test "crash mode finds the append that recovery repeats" {
   run sf run --mode crash --out "${BATS_TEST_TMPDIR}/out" "${CORPUS_DIR}/append-twice/buggy.sh"
   [ "$status" -eq 1 ]
-  [[ "$output" == *"DRIFT    crash KILL end"* ]]
+  [[ "$output" == *"DRIFT    crash KILL     end"* ]]
   [[ "$output" == *"crash: 3 trials: 2 PASS, 1 DRIFT"* ]]
 }
 

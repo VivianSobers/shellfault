@@ -154,30 +154,9 @@ pub fn printPoints(gpa: Allocator, io: std.Io, b: Baseline) !void {
         try std.Io.File.stdout().writeStreamingAll(io, line);
     }
 
-    // Calls a wrapper cannot catch, grouped by how they were made.
-    var seen = std.StringHashMap(usize).init(gpa);
-    defer {
-        var kit = seen.keyIterator();
-        while (kit.next()) |k| gpa.free(k.*);
-        seen.deinit();
-    }
-    var order: std.ArrayList([]const u8) = .empty;
-    defer order.deinit(gpa);
-    for (b.trace.unwrappable) |u| {
-        const key = try std.fmt.allocPrint(gpa, "{s} via {s}", .{ u.name, u.via });
-        const gop = try seen.getOrPut(key);
-        if (gop.found_existing) {
-            gpa.free(key);
-            gop.value_ptr.* += 1;
-        } else {
-            gop.value_ptr.* = 1;
-            try order.append(gpa, key);
-        }
-    }
-    for (order.items) |key| {
-        const n = seen.get(key).?;
-        const line = try std.fmt.allocPrint(gpa, "not wrappable: {s} ({d} {s})\n", .{ key, n, if (n == 1) "call" else "calls" });
-        defer gpa.free(line);
+    const unwrappable = try unwrappableLines(gpa, b.trace);
+    defer freeLines(gpa, unwrappable);
+    for (unwrappable) |line| {
         try std.Io.File.stdout().writeStreamingAll(io, line);
     }
 
@@ -186,6 +165,44 @@ pub fn printPoints(gpa: Allocator, io: std.Io, b: Baseline) !void {
         defer gpa.free(line);
         try std.Io.File.stdout().writeStreamingAll(io, line);
     }
+}
+
+pub fn freeLines(gpa: Allocator, lines: [][]u8) void {
+    for (lines) |l| gpa.free(l);
+    gpa.free(lines);
+}
+
+/// "not wrappable: rm via xargs (2 calls)" lines for the calls a failure wrapper cannot catch, in the
+/// order they first ran.
+pub fn unwrappableLines(gpa: Allocator, t: trace.Trace) ![][]u8 {
+    var counts = std.StringHashMap(usize).init(gpa);
+    defer counts.deinit();
+    var order: std.ArrayList([]u8) = .empty;
+    defer {
+        for (order.items) |k| gpa.free(k);
+        order.deinit(gpa);
+    }
+    for (t.unwrappable) |u| {
+        const key = try std.fmt.allocPrint(gpa, "{s} via {s}", .{ u.name, u.via });
+        const gop = try counts.getOrPut(key);
+        if (gop.found_existing) {
+            gpa.free(key);
+            gop.value_ptr.* += 1;
+        } else {
+            gop.value_ptr.* = 1;
+            try order.append(gpa, key);
+        }
+    }
+    var lines: std.ArrayList([]u8) = .empty;
+    errdefer {
+        for (lines.items) |l| gpa.free(l);
+        lines.deinit(gpa);
+    }
+    for (order.items) |key| {
+        const n = counts.get(key).?;
+        try lines.append(gpa, try std.fmt.allocPrint(gpa, "not wrappable: {s} ({d} {s})\n", .{ key, n, if (n == 1) "call" else "calls" }));
+    }
+    return lines.toOwnedSlice(gpa);
 }
 
 pub fn getLastLines(text: []const u8, max_lines: usize) []const u8 {
