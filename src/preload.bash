@@ -185,7 +185,16 @@ __sf_fail_call() {
     return
   fi
   __sf_fired=1
-  eval "printf 'F\\t%s\\tfail\\t%s\\t%s\\t%s\\t%s\\n' \"\$__sf_id\" \"\$__sf_fail_name\" \"\$__sf_fail_k\" \"\$__sf_fail_kind\" \"\$__sf_fail_status\" >&\$SF_TRACE_FD 2>/dev/null" || :
+  local __sf_fargs=""
+  local __sf_fa
+  local __sf_fq
+  for __sf_fa in "$@"; do
+    printf -v __sf_fq '%q' "$__sf_fa"
+    __sf_fargs="${__sf_fargs:+$__sf_fargs }$__sf_fq"
+  done
+  __sf_fargs="${__sf_fargs//$'\t'/ }"
+  __sf_fargs="${__sf_fargs//$'\n'/ }"
+  eval "printf 'F\\t%s\\tfail\\t%s\\t%s\\t%s\\t%s\\t%s\\n' \"\$__sf_id\" \"\$__sf_fail_name\" \"\$__sf_fail_k\" \"\$__sf_fail_kind\" \"\$__sf_fail_status\" \"\$__sf_fargs\" >&\$SF_TRACE_FD 2>/dev/null" || :
   if [ "$__sf_fail_kind" = "after" ]; then
     __sf_call_through "$__sf_name" "$@"
   else

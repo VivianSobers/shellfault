@@ -148,7 +148,7 @@ STUB
   done
 }
 
-@test "a failure trial on a stubbed command fails the stub" {
+@test "a failure trial on a stubbed command fails the stub and records its arguments" {
   local script="$BATS_TEST_TMPDIR/script.sh"
   mkscript "$script" \
     "curl -s https://h.example/1 || echo \"failed \$?\" >> log" \
@@ -164,6 +164,6 @@ STUB
     ) 2>/dev/null
     [ "$(cat "$WORK/log")" = "failed 6" ]
     [ "$(grep -c '^curl' "$TEST_CTL/effects.log")" = "1" ]
-    grep -q $'^F\t2\tfail\tcurl\t2\tbefore\t6$' "$TEST_CTL/trace.log"
+    grep -q $'^F\t2\tfail\tcurl\t2\tbefore\t6\t-s https://h.example/2$' "$TEST_CTL/trace.log"
   done
 }

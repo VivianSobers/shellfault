@@ -200,7 +200,7 @@ run_faulted() {
     [ ! -e "$WORK/two" ]
     [ -e "$WORK/three" ]
     [ "$(tr '\n' ' ' < "$WORK/out")" = "touch failed with 7 sub status 0 " ]
-    grep -q $'^F\t2\tfail\ttouch\t2\tbefore\t7$' "$TEST_CTL/trace.log"
+    grep -q $'^F\t2\tfail\ttouch\t2\tbefore\t7\ttwo$' "$TEST_CTL/trace.log"
   done
 }
 

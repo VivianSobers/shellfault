@@ -16,7 +16,7 @@ pub const Stub = struct {
     bash: ?[]const u8 = null,
 };
 
-/// A `once` entry: a command and a Lua pattern matched against its arguments.
+/// A `once` or `optional` entry: a command and a Lua pattern matched against its arguments.
 pub const Effect = struct {
     cmd: []const u8,
     match: []const u8,
@@ -41,7 +41,7 @@ pub const Fixture = union(enum) {
 };
 
 pub const allowed_keys = [_][:0]const u8{
-    "script", "args", "fixture", "ignore", "normalize", "probes", "stubs", "once",
+    "script", "args", "fixture", "ignore", "normalize", "probes", "stubs", "once", "optional",
 };
 
 pub var err_msg: []const u8 = "";
@@ -264,6 +264,7 @@ pub const Scenario = struct {
     probes: []const Probe = &.{},
     stubs: []const Stub = &.{},
     once: []const Effect = &.{},
+    optional: []const Effect = &.{},
 
     pub fn deinit(self: *Scenario, gpa: Allocator) void {
         c.lua_close(self.l);
@@ -324,7 +325,7 @@ pub const Scenario = struct {
         return null;
     }
 
-    /// string.find(text, pattern) with Lua patterns, as `once` entries use them.
+    /// string.find(text, pattern) with Lua patterns, as `once` and `optional` entries use them.
     pub fn findPattern(self: *Scenario, text: []const u8, pattern: []const u8) !bool {
         const l = self.l;
         _ = c.lua_getglobal(l, "string");
@@ -539,6 +540,8 @@ fn readKey(s: *Scenario, comptime key: []const u8) !void {
         s.stubs = try list.toOwnedSlice(a);
     } else if (comptime std.mem.eql(u8, key, "once")) {
         s.once = try effectList(s, key);
+    } else if (comptime std.mem.eql(u8, key, "optional")) {
+        s.optional = try effectList(s, key);
     }
 }
 

@@ -175,6 +175,17 @@ fn buildManifest(gpa: Allocator, io: std.Io, ref: Reference, ws: []const u8, ctl
     return state.capture(gpa, io, ref.ctx.state, ws, &.{}, &env, ctl);
 }
 
+/// The arguments of the failed call, the last field of a failure's fault record.
+fn failedArgs(detail: []const u8) []const u8 {
+    // name, call, kind, status, then the arguments.
+    var it = std.mem.splitScalar(u8, detail, '\t');
+    var i: usize = 0;
+    while (it.next()) |field| : (i += 1) {
+        if (i == 4) return field;
+    }
+    return "";
+}
+
 /// Whether an effect the scenario marks `once` was recorded more than once across both runs of a trial.
 fn onceRepeated(gpa: Allocator, io: std.Io, sc: *scenario.Scenario, faulted_ctl: []const u8, recovery_ctl: []const u8) !bool {
     if (sc.once.len == 0) return false;
@@ -276,6 +287,12 @@ pub fn run(gpa: Allocator, io: std.Io, ref: Reference, name: []const u8, fault: 
     errdefer manifest.freeChanges(gpa, recovered_changes);
 
     const sc = ref.ctx.scenario;
+    var optional = false;
+    if (sc) |x| if (fault == .fail and x.optional.len > 0) {
+        if (faulted_trace.fault) |f| {
+            optional = try x.matchesEffect(x.optional, fault.fail.name, failedArgs(f.detail));
+        }
+    };
     const doubled = if (sc) |x| try onceRepeated(gpa, io, x, created.ctl, recovery_ctl) else false;
 
     const v = verdict.classify(.{
@@ -288,6 +305,7 @@ pub fn run(gpa: Allocator, io: std.Io, ref: Reference, name: []const u8, fault: 
         .recovery_timed_out = if (recovery) |r| r.timed_out else false,
         .recovered_changes = recovered_changes.len,
         .faulted_changes = if (faulted_changes) |c| c.len else 0,
+        .optional = optional,
         .doubled = doubled,
     });
 

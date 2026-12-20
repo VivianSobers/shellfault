@@ -132,6 +132,19 @@ LUA
   [[ "$output" == *"findings: 0"* ]]
 }
 
+@test "an optional call's failure is not judged, but recovery still has to reach the reference" {
+  mkscript "t.sh" 'mkdir -p out; cp extra.conf out/ 2>/dev/null || true; echo ok > out/state'
+  mkdir -p "$SC/fix"
+  printf 'x\n' > "$SC/fix/extra.conf"
+  run sf run --mode fail --fixture "$SC/fix" --out "${BATS_TEST_TMPDIR}/out" "${BATS_TEST_TMPDIR}/t.sh"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"SILENT   fail  cp#1"* ]]
+  printf 'return { fixture = "fix", optional = { { cmd = "cp", match = "extra%%.conf" } } }\n' | scenario
+  run sf run -f "$SC/shellfault.lua" --mode fail --out "${BATS_TEST_TMPDIR}/out" "${BATS_TEST_TMPDIR}/t.sh"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"PASS     fail  cp#1"* ]]
+}
+
 @test "a case recorded with a scenario replays with it" {
   run sf run -f "${CORPUS_DIR}/webhook-once/shellfault.lua" --mode crash --out "${BATS_TEST_TMPDIR}/out" "${CORPUS_DIR}/webhook-once/buggy.sh"
   [ "$status" -eq 1 ]
