@@ -119,7 +119,8 @@ LUA
   local logs=("${BATS_TEST_TMPDIR}"/out/session-*/runs/ref1/ctl/effects.log)
   grep -q $'^curl\t-fsS https://example.com/x -o x\t' "${logs[0]}"
 
-  PATH="$bin:$PATH" run sf run --mode crash --allow curl --out "${BATS_TEST_TMPDIR}/out2" "${BATS_TEST_TMPDIR}/t.sh"
+  # The stand-in records its call outside the run, which a containment backend would stop.
+  PATH="$bin:$PATH" run sf run --mode crash --allow curl --contain none --out "${BATS_TEST_TMPDIR}/out2" "${BATS_TEST_TMPDIR}/t.sh"
   [ -e "$BATS_TEST_TMPDIR/real" ]
 }
 

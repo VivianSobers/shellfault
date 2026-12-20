@@ -9,6 +9,7 @@ const points = @import("points.zig");
 const state = @import("state.zig");
 const scenario_mod = @import("scenario.zig");
 const stubs = @import("stubs.zig");
+const contain = @import("contain.zig");
 
 const preload_bash = @embedFile("preload.bash");
 
@@ -33,6 +34,10 @@ pub const Context = struct {
     /// How end states are captured: ignore rules, the scenario's normalizers and probes.
     state: state.Settings,
     scenario: ?*scenario_mod.Scenario = null,
+    /// The containment backend every run of the session uses.
+    contain: contain.Plan = .{},
+    /// Why the requested containment backend fell back to none, printed with the session's output.
+    contain_warning: ?[]u8 = null,
 
     /// The command line for one run, with "$HOME" in arguments replaced by that run's home.
     pub fn runArgv(self: *const Context, gpa: Allocator, home: []const u8) ![][]const u8 {
@@ -49,6 +54,8 @@ pub const Context = struct {
     }
 
     pub fn deinit(self: *Context, gpa: Allocator) void {
+        self.contain.deinit(gpa);
+        if (self.contain_warning) |w| gpa.free(w);
         gpa.free(self.state.ignores);
         gpa.free(self.session_dir);
         gpa.free(self.preload_path);
@@ -368,6 +375,26 @@ pub fn isInsideOrEqual(child_path: []const u8, parent_path: []const u8) bool {
 }
 
 /// Runs one reference-style run (no fault) in `run` and captures its state.
+/// Runs one process of the session under its containment backend. `root` holds the run's files.
+pub fn superviseContained(
+    gpa: Allocator,
+    io: std.Io,
+    ctx: *const Context,
+    root: []const u8,
+    spec: supervise.Spec,
+) !supervise.Result {
+    var s = spec;
+    var prepared: ?contain.Prepared = null;
+    defer if (prepared) |*p| p.deinit(gpa);
+    if (ctx.contain.backend == .unshare) {
+        prepared = try contain.prepare(gpa, io, ctx.contain, ctx.contain.dirs, root);
+        s.contain = &prepared.?;
+    }
+    const res = try supervise.run(gpa, s);
+    if (ctx.contain.backend == .unshare) contain.unlockWorkDirs(gpa, io, root);
+    return res;
+}
+
 fn referenceRun(
     gpa: Allocator,
     io: std.Io,
@@ -391,7 +418,7 @@ fn referenceRun(
     const argv = try ctx.runArgv(gpa, env.get("HOME") orelse "");
     defer Context.freeRunArgv(gpa, argv);
 
-    const res = try supervise.run(gpa, .{
+    const res = try superviseContained(gpa, io, ctx, run.root, .{
         .argv = argv,
         .env = &env,
         .cwd = run.ws,
@@ -542,6 +569,23 @@ pub fn baseline(gpa: Allocator, io: std.Io, opts: cli.RunOptions, sc: ?*scenario
     const ignores = try state.ignoreList(gpa, sc);
     errdefer gpa.free(ignores);
 
+    const cs = try contain.setup(gpa, io, session_dir, .{
+        .backend = if (opts.contain) |c| switch (c) {
+            .none => .none,
+            .unshare => .unshare,
+        } else null,
+        .unsafe = opts.unsafe,
+    });
+    var plan = cs.plan;
+    errdefer plan.deinit(gpa);
+    var contain_warning: ?[]u8 = null;
+    errdefer if (contain_warning) |w| gpa.free(w);
+    if (cs.decision.fell_back) {
+        const want = if (opts.contain) |c| @tagName(c) else @tagName(contain.defaultBackend(@import("builtin").os.tag));
+        contain_warning = try std.fmt.allocPrint(gpa, "warning: containment {s} is not available ({s}); running without containment\n", .{ want, contain.warning });
+    }
+    if (cs.decision.refuse) return error.RootWithoutContainment;
+
     // The context the reference runs share with every later run of the session.
     var ctx: Context = .{
         .session_dir = session_dir,
@@ -555,6 +599,8 @@ pub fn baseline(gpa: Allocator, io: std.Io, opts: cli.RunOptions, sc: ?*scenario
         .timeout_s = opts.timeout_s,
         .state = .{ .ignores = ignores, .scenario = sc, .bash_exe = bash_exe, .timeout_s = opts.timeout_s },
         .scenario = sc,
+        .contain = plan,
+        .contain_warning = contain_warning,
     };
 
     const ref1_run_id = try makeRunId(gpa, session_dir, "ref1");

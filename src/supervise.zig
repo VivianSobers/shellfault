@@ -1,5 +1,6 @@
 const std = @import("std");
 const builtin = @import("builtin");
+const contain = @import("contain.zig");
 
 pub const Allocator = std.mem.Allocator;
 
@@ -15,6 +16,8 @@ pub const Spec = struct {
     /// by itself before the whole group is killed, which covers scripts that trap the signal and keep going.
     fault_marker: ?[]const u8 = null,
     grace_ms: u32 = 2000,
+    /// Namespaces and overlays the child enters before exec (unshare backend).
+    contain: ?*const contain.Prepared = null,
 };
 
 pub const Exit = union(enum) {
@@ -83,6 +86,13 @@ pub fn run(gpa: Allocator, spec: Spec) !Result {
         if (stdin_fd > 2) _ = std.c.close(stdin_fd);
         if (stdout_fd > 2) _ = std.c.close(stdout_fd);
         if (stderr_fd > 2) _ = std.c.close(stderr_fd);
+        if (spec.contain) |p| {
+            if (contain.enter(p, false, null) == null) {
+                const msg = "shellfault: cannot enter the containment namespaces\n";
+                _ = std.c.write(std.posix.STDERR_FILENO, msg.ptr, msg.len);
+                std.c.exit(125);
+            }
+        }
         // Never run the command anywhere but its own working directory.
         if (std.c.chdir(cwd_z.ptr) != 0) std.c.exit(127);
         _ = std.c.execve(exec_path_z.ptr, argv_block.slice.ptr, env_block.slice.ptr);

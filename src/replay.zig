@@ -7,6 +7,7 @@ const trial = @import("trial.zig");
 const scenario = @import("scenario.zig");
 const stubs = @import("stubs.zig");
 const state = @import("state.zig");
+const contain = @import("contain.zig");
 const trace = @import("trace.zig");
 const manifest = @import("manifest.zig");
 const case = @import("case.zig");
@@ -160,6 +161,11 @@ pub fn run(gpa: Allocator, io: std.Io, opts: Options) !Result {
     try stubs.setup(gpa, io, abs_replay, sc, rec.allow, &base_env);
     const ignores = try state.ignoreList(gpa, sc);
 
+    // The same containment backend.
+    const backend = std.meta.stringToEnum(contain.Backend, rec.contain) orelse return fail("bad containment backend in case.json", .{}, error.BadCase);
+    const cs = contain.setup(gpa, io, abs_replay, .{ .backend = backend, .unsafe = true }) catch return fail("cannot set up containment {s}", .{rec.contain}, error.BadCase);
+    if (cs.decision.fell_back) return fail("containment {s} is not available here: {s}", .{ rec.contain, contain.warning }, error.BadCase);
+
     var ctx: session.Context = .{
         .session_dir = abs_replay,
         .preload_path = preload_path,
@@ -172,6 +178,7 @@ pub fn run(gpa: Allocator, io: std.Io, opts: Options) !Result {
         .timeout_s = rec.timeout_s,
         .state = .{ .ignores = ignores, .scenario = sc, .bash_exe = rec.bash_path, .timeout_s = rec.timeout_s },
         .scenario = sc,
+        .contain = cs.plan,
     };
     defer ctx.deinit(gpa);
     // Runs before ctx.deinit frees the slice that holds them.

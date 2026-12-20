@@ -6,6 +6,7 @@ const session = @import("session.zig");
 const state = @import("state.zig");
 const scenario = @import("scenario.zig");
 const stubs = @import("stubs.zig");
+const contain = @import("contain.zig");
 const workspace = @import("workspace.zig");
 const supervise = @import("supervise.zig");
 const manifest = @import("manifest.zig");
@@ -137,6 +138,7 @@ fn runPhase(
     gpa: Allocator,
     io: std.Io,
     ref: Reference,
+    root: []const u8,
     ws: []const u8,
     ctl: []const u8,
     run_id: []const u8,
@@ -156,7 +158,7 @@ fn runPhase(
     const marker = try std.Io.Dir.path.join(gpa, &.{ ctl, "fault" });
     defer gpa.free(marker);
 
-    return supervise.run(gpa, .{
+    return session.superviseContained(gpa, io, ref.ctx, root, .{
         .argv = argv,
         .env = &env,
         .cwd = ws,
@@ -230,7 +232,7 @@ pub fn run(gpa: Allocator, io: std.Io, ref: Reference, name: []const u8, fault: 
     const recovery_run_id = try std.fmt.allocPrint(gpa, "{s}-r", .{faulted_run_id});
     defer gpa.free(recovery_run_id);
 
-    const faulted = try runPhase(gpa, io, ref, created.ws, created.ctl, faulted_run_id, "fault", fault_env, opts);
+    const faulted = try runPhase(gpa, io, ref, created.root, created.ws, created.ctl, faulted_run_id, "fault", fault_env, opts);
 
     const trace_path = try std.Io.Dir.path.join(gpa, &.{ created.ctl, "trace.log" });
     defer gpa.free(trace_path);
@@ -280,7 +282,7 @@ pub fn run(gpa: Allocator, io: std.Io, ref: Reference, name: []const u8, fault: 
 
     var recovery: ?supervise.Result = null;
     if (!faulted.timed_out) {
-        recovery = try runPhase(gpa, io, ref, created.ws, recovery_ctl, recovery_run_id, "recovery", null, opts);
+        recovery = try runPhase(gpa, io, ref, created.root, created.ws, recovery_ctl, recovery_run_id, "recovery", null, opts);
     }
 
     const recovered = try buildManifest(gpa, io, ref, created.ws, recovery_ctl, opts);

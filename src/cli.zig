@@ -32,9 +32,18 @@ pub const RunOptions = struct {
     allow: []const []const u8 = &.{},
     /// Scenario file given with `-f`. When null, `./shellfault.lua` is used if it exists.
     scenario: ?[]const u8 = null,
+    /// Containment backend; null means the platform default.
+    contain: ?Contain = null,
+    /// Run as root without containment.
+    unsafe: bool = false,
 };
 
 var allow_buf: [64][]const u8 = undefined;
+
+pub const Contain = enum {
+    none,
+    unshare,
+};
 
 pub const FailKind = enum {
     before,
@@ -220,6 +229,10 @@ pub fn parse(gpa: Allocator, argv: []const []const u8) !Options {
             run_opts.allow = allow_buf[0..n_allow];
         } else if (try optValue(argv, &i, "--scenario", "-f")) |v| {
             run_opts.scenario = v;
+        } else if (try optValue(argv, &i, "--contain", null)) |v| {
+            run_opts.contain = try parseEnumArg(Contain, "containment backend", v);
+        } else if (std.mem.eql(u8, arg, "--unsafe")) {
+            run_opts.unsafe = true;
         } else if (std.mem.eql(u8, arg, "--keep")) {
             run_opts.keep = true;
         } else if (std.mem.eql(u8, arg, "--exhaustive")) {
@@ -316,4 +329,13 @@ test "parses allow and scenario" {
     try std.testing.expectEqualStrings("git:push", opts.run.allow[1]);
     try std.testing.expectEqualStrings("sc.lua", opts.run.scenario.?);
     try std.testing.expectEqualStrings("", opts.run.script);
+}
+
+test "parses containment options" {
+    const argv = [_][]const u8{ "run", "--contain=unshare", "--unsafe", "s.sh" };
+    const opts = try parse(std.testing.allocator, &argv);
+    try std.testing.expectEqual(Contain.unshare, opts.run.contain.?);
+    try std.testing.expect(opts.run.unsafe);
+    const bad = [_][]const u8{ "run", "--contain", "jail", "s.sh" };
+    try std.testing.expectError(error.Usage, parse(std.testing.allocator, &bad));
 }

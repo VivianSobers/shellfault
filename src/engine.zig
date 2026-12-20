@@ -12,6 +12,7 @@ const case = @import("case.zig");
 const manifest = @import("manifest.zig");
 const workspace = @import("workspace.zig");
 const scenario = @import("scenario.zig");
+const contain = @import("contain.zig");
 
 pub const Out = struct {
     gpa: Allocator,
@@ -613,6 +614,7 @@ pub fn writeCase(
         .scenario = if (b.ctx.scenario) |sc| sc.path else null,
         .scenario_sha256 = if (b.ctx.scenario) |sc| &sc.sha256 else null,
         .allow = opts.allow,
+        .contain = @tagName(b.ctx.contain.backend),
         .seed = 1,
         .sample_seed = if (opts.selection == .sample) opts.seed else null,
         .timeout_s = b.ctx.timeout_s,
@@ -667,6 +669,11 @@ pub fn run(gpa: Allocator, io: std.Io, opts: cli.RunOptions, b: *session.Baselin
     for (b.trace.calls) |call| {
         const gop = try externals.getOrPut(call.name);
         gop.value_ptr.* = if (gop.found_existing) gop.value_ptr.* + 1 else 1;
+    }
+    if (b.ctx.contain_warning) |w| rec.line("{s}", .{w});
+    if (try b.ctx.contain.describe(gpa)) |text| {
+        defer gpa.free(text);
+        rec.line("{s}", .{text});
     }
     rec.line("baseline ok: {d} crash points, {d} external commands\n", .{ b.crash_points.len, externals.count() });
 
