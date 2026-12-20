@@ -14,7 +14,8 @@ It breaks a script in two ways:
 
 shellfault never edits the script. It injects its instrumentation through `BASH_ENV`, runs every trial in
 its own copy of the starting directory with `HOME` and `TMPDIR` pointing inside it, and kills each run's
-whole process group, so no trial leaves processes behind.
+whole process group, so no trial leaves processes behind. Commands that act outside that directory, like
+`curl`, `ssh` or `useradd`, are replaced by stubs that record each call instead of making it.
 
 ## Install
 
@@ -112,6 +113,7 @@ file contents and symlink targets, so runs in different directories compare equa
 | `SILENT` | failure mode: the faulted run exited 0 although a command failed, and its state was wrong | yes |
 | `STUCK` | the recovery run exited nonzero | yes |
 | `DRIFT` | the recovery run exited 0, but its state differs from the reference | yes |
+| `DOUBLE` | an effect the scenario marks `once` happened twice across the faulted and recovery runs | yes |
 | `RERUN` | a second run over a finished state failed or changed it | yes |
 | `DIVERGED` | the faulted run took a different path than the reference before the fault, or never reached it | no, inconclusive |
 | `TIMEOUT` | a run went past its time limit | no, inconclusive |
@@ -122,7 +124,7 @@ A trial is only reported as a finding when the faulted run followed the referenc
 ## Usage
 
 ```
-shellfault run [options] SCRIPT [-- ARGS...]
+shellfault run [options] [SCRIPT] [-- ARGS...]
     -m, --mode MODE          crash | fail | both (default both)
     -s, --signal SIG         KILL | TERM | INT | HUP (crash mode, default KILL)
         --fail-kind KIND     before | after (failure mode, default before)
@@ -133,6 +135,8 @@ shellfault run [options] SCRIPT [-- ARGS...]
         --bash PATH          Bash used to run the script (default: from the shebang)
     -o, --out DIR            where sessions go (default ./shellfault-out)
         --keep               keep the recovered workspace in each case directory
+    -f, --scenario FILE      Lua scenario (default ./shellfault.lua when it exists)
+        --allow CMD          run CMD for real instead of its stub (repeatable; git or git:push)
 shellfault points [options] SCRIPT [-- ARGS...]
                              list the crash points and external calls of a reference run
 shellfault replay CASE [--shell[=crash|recovery]]
@@ -184,6 +188,7 @@ Every trial that does not pass writes `cases/NNNN-MODE-WHAT-POINT/`:
 | `fixture.sha256` | hash of the starting directory, checked by `replay` |
 | `trace.log` | the faulted run's command trace, up to the fault |
 | `faulted.out`, `recovery.out` | stdout and stderr of both runs |
+| `effects.log` | calls to stubbed commands in both runs, when there were any |
 | `state.manifest` | the recovered end state |
 | `state.diff` | what differs from the reference, with a unified diff for small text files |
 | `reference.manifest`, `reference.trace`, `reference.stable` | the reference, so the case replays on its own |
@@ -192,10 +197,85 @@ Every trial that does not pass writes `cases/NNNN-MODE-WHAT-POINT/`:
 Environment variables whose names contain `TOKEN`, `SECRET`, `PASSWORD` or `KEY` are written as
 `[redacted]`, because cases are meant to be attached to bug reports.
 
-`shellfault replay CASE` checks the fixture hash, runs the same trial in a fresh copy, and prints
+`shellfault replay CASE` checks the fixture hash and the scenario's hash, runs the same trial in a fresh copy, and prints
 `REPRODUCED` (exit 0) when the verdict and the changed paths match, or `FLAKY` (exit 1) when they do not.
 `--shell` opens `$SHELL` in the workspace at the end of the recovery run, and `--shell=crash` opens it at
 the crash point, before recovery.
+
+## Scenarios
+
+A scenario is a Lua file that tells shellfault how to set up, run and judge a script. shellfault loads the
+file given with `-f`, or `./shellfault.lua` when there is one. Every key is optional, and an unknown key is
+a usage error.
+
+```lua
+return {
+  script  = "install.sh",
+  args    = { "--prefix", "$HOME/.local" },
+
+  fixture = function(sf)
+    sf.mkdir("etc")
+    sf.copy("fixtures/app.conf", "etc/app.conf")
+    sf.write("bin/tool", "#!/bin/sh\n")
+    sf.chmod("bin/tool", "755")
+  end,
+
+  ignore    = { "var/log/*", "*.pid" },
+  normalize = {
+    ["etc/app.conf"] = function(text) return (text:gsub("generated=[^\n]*", "generated=X")) end,
+  },
+  probes    = { db = "sqlite3 var/lib/app/db.sqlite .dump" },
+
+  stubs     = {
+    useradd = { bash = "stubs/useradd.bash" },
+    curl    = { stdout = "ok\n", status = 0 },
+  },
+  once      = { { cmd = "curl", match = "hooks%.example%.com/deploy" } },
+  optional  = { { cmd = "curl", match = "stats%.example%.com" } },
+
+  select = function(points, calls)
+    return points:first_and_last_per_line(), calls:named("cp")
+  end,
+
+  check = function(trial)
+    if trial.verdict == "DRIFT" and trial.diff:only("cache/*") then return "PASS" end
+  end,
+}
+```
+
+| Key | Meaning |
+|---|---|
+| `script`, `args` | the script, relative to the scenario file, and its arguments, used when the command line gives none. `$HOME` in an argument becomes the run's home directory. |
+| `fixture` | the starting directory: a path relative to the scenario file, or a function that builds it with `sf.mkdir`, `sf.copy` (source inside the scenario's directory), `sf.write(path, text)` and `sf.chmod(path, "755")`. Paths with `..` or a leading `/` are refused. `--fixture` on the command line wins. |
+| `ignore` | glob patterns of paths left out of every comparison, besides the built-in ones. |
+| `normalize` | `path = function(text)`: the file's content goes through the function before it is compared, for timestamps and generated IDs. An error in the function is a setup error. |
+| `probes` | `name = "command"`: the command runs in the workspace after each run, and its output (and exit status, when nonzero) is compared like a file called `probe:name`. Use it for state that is not a file, like a database dump. |
+| `stubs` | replace a command: `stdout` and `status` script what it prints and returns, or `bash = "file"` sources a file that defines a function with the command's name. A Bash stub can keep its state in the workspace, so it behaves like the real command across runs. |
+| `once` | effects that must not happen twice: a stubbed command and a Lua pattern matched against its arguments. If the faulted and recovery runs of a trial make such a call more than once in total, the verdict is `DOUBLE`. |
+| `optional` | calls whose failure the script may tolerate: in failure trials on a matching call the faulted run is not judged, so `SILENT` is not reported, but the recovery run still has to reach the reference. |
+| `select` | `select(points, calls)` returns the crash points and the calls to fail. Both lists have the methods `all()`; points also have `first_and_last_per_line()` and `in_file(name)`, and calls have `named(cmd)`. Each point has `id`, `file`, `line`, `funcs` and `command`; the end of the script is the point with id `end`. Each call has `command`, `call` (its number), `id`, `file` and `line`. Return `nil` for a list to keep the command line's choice. |
+| `check` | `check(trial)` sees `verdict`, `mode`, `boundary` (a point), `command` (in failure trials) and `diff`, which has `paths()` and `only(glob)`. A returned verdict name replaces the verdict; returning nothing keeps it. |
+
+Patterns in `once` and `optional` are Lua patterns, so `.` in a host name is written `%.`.
+
+### Stubs
+
+Commands that act outside the workspace never run during a session. Each run replaces them with a
+function that appends the call to an effects journal (command, arguments, working directory, and a checksum
+of piped input) and returns 0. The default list:
+
+`curl wget ssh scp sftp systemctl service launchctl apt-get apt dpkg dnf yum rpm zypper pacman apk brew
+port snap flatpak docker podman kubectl helm useradd userdel usermod groupadd groupdel passwd chpasswd
+crontab sudo su doas mount umount reboot shutdown halt poweroff`, plus `rsync` to a remote target
+(`host:path`), `git push`, `npm publish`, `twine upload`, `gem push` and `cargo publish`.
+
+`--allow curl` lets curl run for real; `--allow git` does the same for `git push`. A scenario's `stubs`
+entry replaces the default stub for that command. Case directories hold the journal of both runs in
+`effects.log`.
+
+The Lua state is sandboxed: there is no `io`, `require`, `package` or `debug`, `os` keeps only `time`,
+`clock`, `date`, `difftime` and `getenv`, `load` takes text chunks only, and `dofile` reads files inside the
+scenario's directory only.
 
 ## Limits
 
@@ -209,11 +289,11 @@ the crash point, before recovery.
   intercepted. `shellfault points` and failure mode list the ones they saw as `not wrappable`. Calls whose
   command name is computed at run time (`$cmd args`) are not failed either.
 - A script that replaces the `DEBUG` trap stops being traced from there on; `shellfault points` says where.
-- Lua scenarios (stubs for network and system commands, ignore rules, normalizers, probes), containment
+- Stubs only replace commands the traced Bash runs by name or path, like failure wrappers. A program that
+  is not the traced Bash (a Python script, `make`) can still reach the network or the system. Containment
   backends, parallel trials and machine-readable reports are planned in
-  `docs/plans/2026-11-30-shellfault-m4-m7.md`. Until then, scripts that reach outside their working
-  directory, `HOME` or `TMPDIR` really do so during trials, so run shellfault only on scripts that are safe
-  to run on the machine.
+  `docs/plans/2026-11-30-shellfault-m4-m7.md`. Until then, run shellfault only on scripts that are safe to
+  run on the machine apart from the stubbed commands.
 
 ## Development
 
