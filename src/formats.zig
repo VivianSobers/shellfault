@@ -1,4 +1,4 @@
-//! Machine-readable reports (TAP, JUnit XML), built from a finished session's records: session.tsv,
+//! Machine-readable reports (TAP, JUnit XML, JSON), built from a finished session's records: session.tsv,
 //! trials.tsv and the cases directory. `run --format` prints one at the end of a session, and
 //! `report --format` prints one for any recorded session.
 const std = @import("std");
@@ -10,6 +10,7 @@ pub const Format = enum {
     text,
     tap,
     junit,
+    json,
 };
 
 pub const Trial = struct {
@@ -328,11 +329,56 @@ pub fn junit(gpa: Allocator, s: Session) ![]u8 {
     return out.toOwnedSlice(gpa);
 }
 
+/// The JSON report; docs/report.schema.json describes it.
+pub fn json(gpa: Allocator, s: Session) ![]u8 {
+    const JsonTrial = struct {
+        number: usize,
+        mode: []const u8,
+        verdict: []const u8,
+        finding: bool,
+        what: []const u8,
+        point: []const u8,
+        location: ?[]const u8,
+        command: ?[]const u8,
+        escaped: []const []const u8,
+        case: ?[]const u8,
+    };
+    const trials = try gpa.alloc(JsonTrial, s.trials.len);
+    defer gpa.free(trials);
+    for (s.trials, trials) |t, *j| j.* = .{
+        .number = t.number,
+        .mode = t.mode,
+        .verdict = @tagName(t.verdict),
+        .finding = t.verdict.isFinding(),
+        .what = t.what,
+        .point = t.point,
+        .location = if (t.location.len > 0) t.location else null,
+        .command = if (t.location.len > 0) t.command else null,
+        .escaped = t.escapes,
+        .case = t.case_dir,
+    };
+    const doc = .{
+        .shellfault_version = s.version,
+        .session = s.session_dir,
+        .script = s.script,
+        .contain = s.contain,
+        .findings = s.findings,
+        .rerun = .{ .finding = s.rerun != null, .message = s.rerun, .changes = s.rerun_detail },
+        .reference_escaped = s.reference_escapes,
+        .trials = trials,
+    };
+    var out = try std.json.Stringify.valueAlloc(gpa, doc, .{ .whitespace = .indent_2 });
+    out = try gpa.realloc(out, out.len + 1);
+    out[out.len - 1] = '\n';
+    return out;
+}
+
 pub fn render(gpa: Allocator, format: Format, s: Session) ![]u8 {
     return switch (format) {
         .text => unreachable,
         .tap => tap(gpa, s),
         .junit => junit(gpa, s),
+        .json => json(gpa, s),
     };
 }
 
@@ -394,4 +440,83 @@ test "junit report escapes markup" {
     try testing.expect(std.mem.indexOf(u8, text, "tests=\"5\" failures=\"2\"") != null);
     try testing.expect(std.mem.indexOf(u8, text, "echo &quot;x&quot; &gt;&gt; a/&lt;conf&gt;") != null);
     try testing.expect(std.mem.indexOf(u8, text, "<failure type=\"ESCAPED\"") != null);
+}
+
+test "json report has every field the schema requires" {
+    const gpa = testing.allocator;
+    const io = testing.io;
+    var s = try sample(gpa);
+    defer s.deinit();
+    const text = try json(gpa, s);
+    defer gpa.free(text);
+
+    const schema_text = try std.Io.Dir.cwd().readFileAlloc(io, "docs/report.schema.json", gpa, .limited(1 << 20));
+    defer gpa.free(schema_text);
+    const schema = try std.json.parseFromSlice(std.json.Value, gpa, schema_text, .{});
+    defer schema.deinit();
+    const doc = try std.json.parseFromSlice(std.json.Value, gpa, text, .{});
+    defer doc.deinit();
+
+    try checkObject(schema.value, doc.value);
+}
+
+/// Checks `value` against the parts of JSON Schema the report schema uses: type, required, properties
+/// with additionalProperties false, items and enum.
+fn checkObject(schema: std.json.Value, value: std.json.Value) !void {
+    const sch = schema.object;
+    if (sch.get("type")) |t| {
+        const ok = switch (t) {
+            .string => |name| typeMatches(name, value),
+            .array => |names| blk: {
+                for (names.items) |n| {
+                    if (typeMatches(n.string, value)) break :blk true;
+                }
+                break :blk false;
+            },
+            else => false,
+        };
+        try testing.expect(ok);
+    }
+    if (sch.get("enum")) |e| {
+        var found = false;
+        for (e.array.items) |item| {
+            if (item == .string and value == .string and std.mem.eql(u8, item.string, value.string)) found = true;
+        }
+        try testing.expect(found);
+    }
+    if (value == .object) {
+        if (sch.get("required")) |req| {
+            for (req.array.items) |name| {
+                if (value.object.get(name.string) == null) {
+                    std.debug.print("missing field {s}\n", .{name.string});
+                    return error.TestUnexpectedResult;
+                }
+            }
+        }
+        if (sch.get("properties")) |props| {
+            var it = value.object.iterator();
+            while (it.next()) |kv| {
+                const sub = props.object.get(kv.key_ptr.*) orelse {
+                    std.debug.print("field {s} is not in the schema\n", .{kv.key_ptr.*});
+                    return error.TestUnexpectedResult;
+                };
+                try checkObject(sub, kv.value_ptr.*);
+            }
+        }
+    }
+    if (value == .array) {
+        if (sch.get("items")) |items| {
+            for (value.array.items) |item| try checkObject(items, item);
+        }
+    }
+}
+
+fn typeMatches(name: []const u8, value: std.json.Value) bool {
+    if (std.mem.eql(u8, name, "object")) return value == .object;
+    if (std.mem.eql(u8, name, "array")) return value == .array;
+    if (std.mem.eql(u8, name, "string")) return value == .string;
+    if (std.mem.eql(u8, name, "integer")) return value == .integer;
+    if (std.mem.eql(u8, name, "boolean")) return value == .bool;
+    if (std.mem.eql(u8, name, "null")) return value == .null;
+    return false;
 }

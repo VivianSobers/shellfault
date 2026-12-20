@@ -46,6 +46,7 @@ pub const Format = enum {
     text,
     tap,
     junit,
+    json,
 };
 
 pub const ReportOptions = struct {

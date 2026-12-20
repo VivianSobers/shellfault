@@ -30,6 +30,19 @@ run_corpus() {
   fi
 }
 
+@test "json output has the findings and a case for each finding, and report prints the same" {
+  command -v jq >/dev/null || skip "jq is needed"
+  run run_corpus json
+  [ "$status" -eq 1 ]
+  local json="$output"
+  [ "$(jq '.findings' <<< "$json")" = 1 ]
+  [ "$(jq -r '[.trials[] | select(.finding)][0].case' <<< "$json")" = "cases/0004-crash-KILL-4" ]
+  [ "$(jq -r '.rerun.finding' <<< "$json")" = false ]
+  run sf report --format json "${BATS_TEST_TMPDIR}/out-json"
+  [ "$status" -eq 1 ]
+  [ "$output" = "$json" ]
+}
+
 @test "an unknown format is a usage error" {
   run sf report --format yaml "${BATS_TEST_TMPDIR}"
   [ "$status" -eq 2 ]
