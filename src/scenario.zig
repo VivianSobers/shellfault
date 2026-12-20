@@ -7,6 +7,14 @@ const c = @import("c");
 const manifest = @import("manifest.zig");
 const case = @import("case.zig");
 
+pub const Stub = struct {
+    cmd: []const u8,
+    stdout: ?[]const u8 = null,
+    status: ?u8 = null,
+    /// Absolute path of a Bash file that defines the command as a function.
+    bash: ?[]const u8 = null,
+};
+
 pub const Probe = struct {
     name: []const u8,
     command: []const u8,
@@ -26,7 +34,7 @@ pub const Fixture = union(enum) {
 };
 
 pub const allowed_keys = [_][:0]const u8{
-    "script", "args", "fixture", "ignore", "normalize", "probes",
+    "script", "args", "fixture", "ignore", "normalize", "probes", "stubs",
 };
 
 pub var err_msg: []const u8 = "";
@@ -247,6 +255,7 @@ pub const Scenario = struct {
     ignore: []const []const u8 = &.{},
     normalize: []const Normalizer = &.{},
     probes: []const Probe = &.{},
+    stubs: []const Stub = &.{},
 
     pub fn deinit(self: *Scenario, gpa: Allocator) void {
         c.lua_close(self.l);
@@ -440,7 +449,50 @@ fn readKey(s: *Scenario, comptime key: []const u8) !void {
             }
         }.lt);
         s.probes = try list.toOwnedSlice(a);
+    } else if (comptime std.mem.eql(u8, key, "stubs")) {
+        try checkType(l, key, c.LUA_TTABLE, "a table of command = { ... }");
+        var list: std.ArrayList(Stub) = .empty;
+        c.lua_pushnil(l);
+        while (c.lua_next(l, -2) != 0) {
+            if (c.lua_type(l, -2) != c.LUA_TSTRING or c.lua_type(l, -1) != c.LUA_TTABLE) {
+                return fail("stubs entries must be command = {{ stdout = ..., status = ..., bash = ... }}", .{});
+            }
+            var stub: Stub = .{ .cmd = try s.str(-2) };
+            if (!validCommandName(stub.cmd)) return fail("stub name \"{s}\" is not a command name", .{stub.cmd});
+            _ = c.lua_getfield(l, -1, "stdout");
+            if (c.lua_type(l, -1) == c.LUA_TSTRING) stub.stdout = try s.str(-1);
+            c.lua_settop(l, -2);
+            _ = c.lua_getfield(l, -1, "status");
+            if (c.lua_isinteger(l, -1) != 0) stub.status = @intCast(@min(255, @max(0, c.lua_tointegerx(l, -1, null))));
+            c.lua_settop(l, -2);
+            _ = c.lua_getfield(l, -1, "bash");
+            if (c.lua_type(l, -1) == c.LUA_TSTRING) {
+                const rel = try s.str(-1);
+                if (!isContainedPath(rel)) return fail("stub file {s} is outside the scenario directory", .{rel});
+                stub.bash = try s.resolve(rel);
+            }
+            c.lua_settop(l, -2);
+            try list.append(a, stub);
+            c.lua_settop(l, -2);
+        }
+        std.sort.pdq(Stub, list.items, {}, struct {
+            fn lt(_: void, x: Stub, y: Stub) bool {
+                return std.mem.lessThan(u8, x.cmd, y.cmd);
+            }
+        }.lt);
+        s.stubs = try list.toOwnedSlice(a);
     }
+}
+
+pub fn validCommandName(name: []const u8) bool {
+    if (name.len == 0) return false;
+    for (name) |ch| {
+        switch (ch) {
+            'a'...'z', 'A'...'Z', '0'...'9', '_', '.', '+', '-' => {},
+            else => return false,
+        }
+    }
+    return true;
 }
 
 fn writeScenario(dir: std.Io.Dir, io: std.Io, name: []const u8, text: []const u8) !void {
@@ -497,6 +549,7 @@ test "scenario values are read" {
         \\  ignore = { "*.pid", extra[1] },
         \\  normalize = { ["etc/app.conf"] = function(t) return (t:gsub("generated=[^\n]*", "generated=X")) end },
         \\  probes = { db = "cat db.txt" },
+        \\  stubs = { curl = { stdout = "ok\n" }, useradd = { bash = "stubs/useradd.bash" } },
         \\}
     );
     const p = try tmpPath(gpa, io, &tmp, "s.lua");
@@ -507,6 +560,9 @@ test "scenario values are read" {
     try testing.expectEqual(@as(usize, 2), s.args.?.len);
     try testing.expectEqualStrings("var/log/*", s.ignore[1]);
     try testing.expectEqualStrings("db", s.probes[0].name);
+    try testing.expectEqualStrings("curl", s.stubs[0].cmd);
+    try testing.expectEqualStrings("ok\n", s.stubs[0].stdout.?);
+    try testing.expect(std.mem.endsWith(u8, s.stubs[1].bash.?, "/stubs/useradd.bash"));
     const n = (try s.normalizeText(gpa, "etc/app.conf", "a\ngenerated=123\n")).?;
     defer gpa.free(n);
     try testing.expectEqualStrings("a\ngenerated=X\n", n);

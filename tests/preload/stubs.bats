@@ -106,6 +106,48 @@ run_stubbed() {
   done
 }
 
+@test "scripted stub output and status" {
+  local script="$BATS_TEST_TMPDIR/script.sh"
+  mkscript "$script" \
+    "out=\$(curl https://h.example) || st=\$?" \
+    "echo \"\$out \${st:-0}\" > result"
+  printf '{"ok":true}' > "$STUBS/curl.stdout"
+  printf '22\n' > "$STUBS/curl.status"
+
+  for bash_bin in $(get_bashes); do
+    run_stubbed "$bash_bin" "$script" "curl"
+    [ "$(cat "$WORK/result")" = '{"ok":true} 22' ]
+  done
+}
+
+@test "a bash stub keeps its state in the workspace and is journaled" {
+  local script="$BATS_TEST_TMPDIR/script.sh"
+  mkscript "$script" \
+    "useradd app || echo \"first \$?\" >> log" \
+    "useradd app || echo \"second \$?\" >> log"
+  cat > "$STUBS/useradd.bash" <<'STUB'
+useradd() {
+  if grep -qx "$1" users 2>/dev/null; then
+    return 9
+  fi
+  echo "$1" >> users
+}
+STUB
+
+  for bash_bin in $(get_bashes); do
+    rm -rf "${WORK:?}"/*
+    run_stubbed "$bash_bin" "$script" "useradd"
+    [ "$(cat "$WORK/users")" = "app" ]
+    [ "$(cat "$WORK/log")" = "second 9" ]
+    [ ! -e "$BATS_TEST_TMPDIR/real-calls" ]
+    [ "$(grep -c '^useradd' "$TEST_CTL/effects.log")" = "2" ]
+    # The stub's own lines are not boundaries of the script.
+    if grep -q 'users' "$TEST_CTL/trace.log"; then
+      return 1
+    fi
+  done
+}
+
 @test "a failure trial on a stubbed command fails the stub" {
   local script="$BATS_TEST_TMPDIR/script.sh"
   mkscript "$script" \

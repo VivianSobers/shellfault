@@ -216,12 +216,19 @@ __sf_journal() {
   printf '%s\t%s\t%s\t%s\n' "$__sf_jcmd" "$__sf_jargs" "$PWD" "$__sf_h" 2>/dev/null >> "$SF_CTL/effects.log" || :
 }
 
-# The default behaviour of a stub: record the call and report success.
+# The default behaviour of a stub: record the call, print the scenario's output, return its status.
 __sf_stub_run() {
   local __sf_sname="$1"
   shift
   __sf_journal "$__sf_sname" "$@"
-  return 0
+  if [ -f "$SF_STUBS_DIR/$__sf_sname.stdout" ]; then
+    command cat "$SF_STUBS_DIR/$__sf_sname.stdout"
+  fi
+  local __sf_st=0
+  if [ -f "$SF_STUBS_DIR/$__sf_sname.status" ]; then
+    read -r __sf_st < "$SF_STUBS_DIR/$__sf_sname.status" || __sf_st=0
+  fi
+  return "$__sf_st"
 }
 
 # Whether a conditional stub applies: "remote" when an argument names a host (host:path), or a
@@ -268,7 +275,17 @@ __sf_def_stub() {
   case "$__sf_name" in
     ''|*[!A-Za-z0-9_.+-]*) return 0 ;;
   esac
-  eval "__sf_stub__$__sf_name() { if __sf_stub_applies '$__sf_cond' \"\$@\"; then __sf_stub_run '$__sf_name' \"\$@\"; else command '$__sf_name' \"\$@\"; fi; }"
+  if [ -f "$SF_STUBS_DIR/$__sf_name.bash" ]; then
+    # shellcheck disable=SC1090
+    . "$SF_STUBS_DIR/$__sf_name.bash"
+    declare -F "$__sf_name" >/dev/null 2>&1 || return 0
+    local __sf_body
+    __sf_body="$(declare -f "$__sf_name")"
+    eval "__sf_user_stub__$__sf_name${__sf_body#"$__sf_name"}"
+    eval "__sf_stub__$__sf_name() { __sf_journal '$__sf_name' \"\$@\"; __sf_user_stub__$__sf_name \"\$@\"; }"
+  else
+    eval "__sf_stub__$__sf_name() { if __sf_stub_applies '$__sf_cond' \"\$@\"; then __sf_stub_run '$__sf_name' \"\$@\"; else command '$__sf_name' \"\$@\"; fi; }"
+  fi
   eval "$__sf_name() { __sf_stub__$__sf_name \"\$@\"; }"
   local __sf_path
   while IFS= read -r __sf_path; do
@@ -351,6 +368,11 @@ __sf_trap() {
   case "$BASH_COMMAND" in
     __sf_*) return 0 ;;
   esac
+  if [ -n "${SF_STUBS_DIR:-}" ]; then
+    case "${BASH_SOURCE[1]}" in
+      "$SF_STUBS_DIR"/*) return 0 ;;
+    esac
+  fi
 
   local __sf_sub="$BASH_SUBSHELL" || :
   if [ "$__sf_sub" -gt "$__sf_depth" ]; then
@@ -478,7 +500,7 @@ __sf_trap() {
   fi
 }
 
-if [ -n "${SF_STUBS:-}" ]; then
+if [ -n "${SF_STUBS:-}" ] && [ -n "${SF_STUBS_DIR:-}" ]; then
   for __sf_entry in $SF_STUBS; do
     case "$__sf_entry" in
       *:*) __sf_def_stub "${__sf_entry%%:*}" "${__sf_entry#*:}" ;;

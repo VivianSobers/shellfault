@@ -537,7 +537,7 @@ pub fn baseline(gpa: Allocator, io: std.Io, opts: cli.RunOptions, sc: ?*scenario
 
     var base_env = try getSystemEnvMap(gpa);
     errdefer base_env.deinit();
-    try stubs.setup(gpa, opts.allow, &base_env);
+    try stubs.setup(gpa, io, session_dir, sc, opts.allow, &base_env);
 
     const ignores = try state.ignoreList(gpa, sc);
     errdefer gpa.free(ignores);

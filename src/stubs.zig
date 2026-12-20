@@ -2,6 +2,7 @@
 //! them with functions that record the call in the effects journal instead of running the command.
 const std = @import("std");
 const Allocator = std.mem.Allocator;
+const scenario = @import("scenario.zig");
 
 /// Commands stubbed by default. "git:push" stubs only `git push`; "rsync:remote" stubs rsync only when an
 /// argument names a remote host.
@@ -29,23 +30,79 @@ fn allowed(allow: []const []const u8, entry: []const u8) bool {
     return false;
 }
 
-/// The stub list the preload reads from SF_STUBS: default entries, minus --allow.
-pub fn list(gpa: Allocator, allow: []const []const u8) ![]u8 {
+/// The stub list the preload reads from SF_STUBS: default entries, minus --allow, plus the scenario's
+/// stubs (which replace a default entry for the same command).
+pub fn list(gpa: Allocator, sc: ?*scenario.Scenario, allow: []const []const u8) ![]u8 {
     var out: std.ArrayList(u8) = .empty;
     errdefer out.deinit(gpa);
     for (default_deny) |entry| {
+        const cmd = commandOf(entry);
         if (allowed(allow, entry)) continue;
+        if (sc) |s| {
+            var replaced = false;
+            for (s.stubs) |st| {
+                if (std.mem.eql(u8, st.cmd, cmd)) replaced = true;
+            }
+            if (replaced) continue;
+        }
         if (out.items.len > 0) try out.append(gpa, ' ');
         try out.appendSlice(gpa, entry);
+    }
+    if (sc) |s| {
+        for (s.stubs) |st| {
+            if (out.items.len > 0) try out.append(gpa, ' ');
+            try out.appendSlice(gpa, st.cmd);
+        }
     }
     return out.toOwnedSlice(gpa);
 }
 
-/// Points the run environment at the stub list.
-pub fn setup(gpa: Allocator, allow: []const []const u8, env: *std.process.Environ.Map) !void {
-    const stub_list = try list(gpa, allow);
+/// Writes the scenario's stub output, status and Bash files into session/stubs and points the run
+/// environment at them.
+pub fn setup(
+    gpa: Allocator,
+    io: std.Io,
+    session_dir: []const u8,
+    sc: ?*scenario.Scenario,
+    allow: []const []const u8,
+    env: *std.process.Environ.Map,
+) !void {
+    const dir_path = try std.fs.path.join(gpa, &.{ session_dir, "stubs" });
+    defer gpa.free(dir_path);
+    try std.Io.Dir.cwd().createDirPath(io, dir_path);
+    var dir = try std.Io.Dir.cwd().openDir(io, dir_path, .{});
+    defer dir.close(io);
+
+    if (sc) |s| {
+        for (s.stubs) |st| {
+            if (st.stdout) |text| {
+                const name = try std.fmt.allocPrint(gpa, "{s}.stdout", .{st.cmd});
+                defer gpa.free(name);
+                try dir.writeFile(io, .{ .sub_path = name, .data = text });
+            }
+            if (st.status) |code| {
+                const name = try std.fmt.allocPrint(gpa, "{s}.status", .{st.cmd});
+                defer gpa.free(name);
+                var buf: [8]u8 = undefined;
+                try dir.writeFile(io, .{ .sub_path = name, .data = try std.fmt.bufPrint(&buf, "{d}\n", .{code}) });
+            }
+            if (st.bash) |file| {
+                const text = std.Io.Dir.cwd().readFileAlloc(io, file, gpa, .limited(1024 * 1024)) catch {
+                    scenario.err_msg = "cannot read a stub's bash file";
+                    return error.Scenario;
+                };
+                defer gpa.free(text);
+                const name = try std.fmt.allocPrint(gpa, "{s}.bash", .{st.cmd});
+                defer gpa.free(name);
+                try dir.writeFile(io, .{ .sub_path = name, .data = text });
+            }
+        }
+    }
+
+    const stub_list = try list(gpa, sc, allow);
     defer gpa.free(stub_list);
     try env.put("SF_STUBS", stub_list);
+    try env.put("SF_STUBS_DIR", dir_path);
 }
 
 /// One effects journal line: command, arguments as Bash would quote them, working directory, stdin hash.
@@ -72,7 +129,7 @@ pub fn parseJournal(gpa: Allocator, text: []const u8) ![]Effect {
 test "allow removes a default stub and scenario stubs are added" {
     const gpa = std.testing.allocator;
     const allow = [_][]const u8{"curl"};
-    const text = try list(gpa, &allow);
+    const text = try list(gpa, null, &allow);
     defer gpa.free(text);
     try std.testing.expect(std.mem.indexOf(u8, text, "curl") == null);
     try std.testing.expect(std.mem.indexOf(u8, text, "wget") != null);
@@ -82,7 +139,7 @@ test "allow removes a default stub and scenario stubs are added" {
 test "allow takes a command or a command with its subcommand" {
     const gpa = std.testing.allocator;
     const allow = [_][]const u8{ "git:push", "rsync" };
-    const text = try list(gpa, &allow);
+    const text = try list(gpa, null, &allow);
     defer gpa.free(text);
     try std.testing.expect(std.mem.indexOf(u8, text, "git:push") == null);
     try std.testing.expect(std.mem.indexOf(u8, text, "rsync") == null);

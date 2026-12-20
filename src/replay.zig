@@ -157,7 +157,7 @@ pub fn run(gpa: Allocator, io: std.Io, opts: Options) !Result {
     }
     var base_env = try session.getSystemEnvMap(gpa);
     errdefer base_env.deinit();
-    try stubs.setup(gpa, rec.allow, &base_env);
+    try stubs.setup(gpa, io, abs_replay, sc, rec.allow, &base_env);
     const ignores = try state.ignoreList(gpa, sc);
 
     var ctx: session.Context = .{
