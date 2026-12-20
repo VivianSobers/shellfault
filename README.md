@@ -31,7 +31,7 @@ zig build -Doptimize=ReleaseSafe
 ./zig-out/bin/shellfault --version
 ```
 
-The dev shell pins Zig 0.17.1 and provides Bash 3.2 to 5.3, bats and ShellCheck.
+The dev shell pins Zig 0.17.1 and provides Bash 3.2 to 5.3, bats, ShellCheck, jq, xmllint and actionlint.
 
 ## Quick start
 
@@ -142,11 +142,14 @@ shellfault run [options] [SCRIPT] [-- ARGS...]
                              sandbox on macOS)
         --image IMAGE        container image for --contain container
         --unsafe             allow running as root without containment
+    -j, --jobs N             run N trials at a time (default 1)
+        --format FORMAT      text | tap | junit | json (default text)
 shellfault points [options] SCRIPT [-- ARGS...]
                              list the crash points and external calls of a reference run
 shellfault replay CASE [--shell[=crash|recovery]]
                              run a recorded case again and check that it reproduces
-shellfault report DIR        print a finished session again (DIR is a session or an output directory)
+shellfault report [--format FORMAT] DIR
+                             print a finished session again (DIR is a session or an output directory)
 ```
 
 ### Choosing points
@@ -329,6 +332,31 @@ run as root, writes into world-writable directories owned by root, like `/var/tm
 error, and writes into the top level of an overlaid directory, like `/etc`, succeed inside the trial
 although they would fail on the machine; both are reported.
 
+## Reports and CI
+
+`--format tap`, `--format junit` and `--format json` print a machine-readable report at the end of the
+run instead of the text lines, and `shellfault report --format ...` prints one for any recorded session.
+Each report has two checks for the session (the rerun check and writes outside the workspace by the
+reference run) and one test per trial. Findings fail; `DIVERGED` and `TIMEOUT` are skipped. The JSON
+report is described by `docs/report.schema.json`.
+
+`-j N` runs N trials at a time, each in its own workspace and worker process. The output, the trial
+numbers and the case directory names are the same as with `-j 1`.
+
+In GitHub Actions:
+
+```yaml
+- uses: VivianSobers/shellfault@v0.2.0
+  with:
+    version: v0.2.0
+    script: install.sh
+    args: --mode crash -j 4
+```
+
+The action installs the release binary for the runner, runs `shellfault run`, and, when there are
+findings, uploads the session directory as an artifact and fails the step (`fail-on-findings: "false"`
+keeps the job going). Its outputs are `exit-code` and `session`.
+
 ## Limits
 
 - Bash only. The preload works with Bash 3.2 (the macOS system Bash) to 5.3.
@@ -354,7 +382,8 @@ nix develop -c scripts/check.sh
 
 runs everything CI runs: the Zig unit tests (`zig build test`), the end-to-end tests against the built
 binary (`zig build e2e`, bats), the preload tests under every Bash in `SF_TEST_BASHES`
-(`bats tests/preload`), ShellCheck on every shell file, and cross builds for Linux and macOS.
+(`bats tests/preload`), ShellCheck on every shell file, actionlint on the workflows, and cross builds for
+Linux and macOS.
 
 `tests/corpus` holds small scripts with known bugs, each paired with a fixed version; the end-to-end tests
 check that each buggy one gets its verdict and each fixed one passes. The design is in
