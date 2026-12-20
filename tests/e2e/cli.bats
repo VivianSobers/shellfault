@@ -7,7 +7,7 @@ setup() {
 @test "shellfault --version prints version and exits 0" {
   run sf --version
   [ "$status" -eq 0 ]
-  [ "$output" = "shellfault 0.0.0 (Lua 5.4.8)" ]
+  [ "$output" = "shellfault 0.2.0 (Lua 5.4.8)" ]
 }
 
 @test "shellfault frobnicate exits 2 and prints unknown command on stderr" {

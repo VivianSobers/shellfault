@@ -1,0 +1,3 @@
+#!/bin/sh
+# Stands in for a download tool such as curl: prints what the URL would return.
+printf 'release notes for %s\n' "$1"

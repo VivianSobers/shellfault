@@ -231,3 +231,22 @@ run_script() {
 }
 
 
+
+@test "calls a wrapper cannot catch are recorded with how they were made" {
+  local script="$BATS_TEST_TMPDIR/script.sh"
+  mkscript "$script" \
+    "command ls >/dev/null" \
+    "command -v ls >/dev/null" \
+    "env FOO=1 ls >/dev/null" \
+    "echo . | xargs -n 1 ls >/dev/null" \
+    "find . -maxdepth 0 -exec ls {} \\; >/dev/null" \
+    "command echo hi >/dev/null"
+
+  for bash_bin in $(get_bashes); do
+    rm -f "$TEST_CTL/trace.log"
+    run_script "$bash_bin" "$script"
+    local got
+    got="$(awk -F'\t' '$1 == "U" { print $3 ":" $4 }' "$TEST_CTL/trace.log" | tr '\n' ' ')"
+    [ "$got" = "command:ls env:ls xargs:ls find:ls " ]
+  done
+}

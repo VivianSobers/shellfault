@@ -29,7 +29,7 @@ if [ -z "${SF_TEST_BASHES:-}" ]; then
   exit 1
 fi
 
-run_step "bats tests/preload" bats tests/preload
+run_step "bats tests/preload" bats --print-output-on-failure tests/preload
 
 echo "==> shellcheck"
 shell_files=()
@@ -48,6 +48,8 @@ for f in "${shell_files[@]}"; do
     exit 1
   fi
 done
+
+run_step "actionlint" actionlint
 
 run_step "zig build -Dtarget=x86_64-linux-musl" zig build -Dtarget=x86_64-linux-musl
 run_step "zig build -Dtarget=aarch64-macos" zig build -Dtarget=aarch64-macos
