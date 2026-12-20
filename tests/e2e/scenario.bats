@@ -1,0 +1,49 @@
+#!/usr/bin/env bats
+# shellcheck disable=SC2016 # target scripts are written in single quotes on purpose
+
+# Scenario files: shellfault.lua, or the file given with -f.
+
+setup() {
+  load '../helpers.bash'
+  SC="${BATS_TEST_TMPDIR}/sc"
+  mkdir -p "$SC"
+}
+
+scenario() {
+  cat > "$SC/shellfault.lua"
+}
+
+@test "a scenario with an unknown key is a usage error" {
+  mkscript "t.sh" "echo hi > out"
+  printf 'return { scirpt = "t.sh" }\n' | scenario
+  run sf run -f "$SC/shellfault.lua" --out "${BATS_TEST_TMPDIR}/out" "${BATS_TEST_TMPDIR}/t.sh"
+  [ "$status" -eq 2 ]
+  [[ "$output" == *"unknown scenario key"*"scirpt"* ]]
+}
+
+@test "a scenario cannot run commands" {
+  mkscript "t.sh" "echo hi > out"
+  printf 'os.execute("touch %s/escaped")\nreturn {}\n' "$BATS_TEST_TMPDIR" | scenario
+  run sf run -f "$SC/shellfault.lua" --out "${BATS_TEST_TMPDIR}/out" "${BATS_TEST_TMPDIR}/t.sh"
+  [ "$status" -eq 2 ]
+  [ ! -e "$BATS_TEST_TMPDIR/escaped" ]
+}
+
+@test "script and args come from the scenario, with HOME expanded, and the command line wins" {
+  printf '#!/usr/bin/env bash\necho "$1" > got\n' > "$SC/run.sh"
+  chmod +x "$SC/run.sh"
+  printf 'return { script = "run.sh", args = { "$HOME/conf" } }\n' | scenario
+  cd "$SC"
+  run sf points --out "${BATS_TEST_TMPDIR}/out"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"run.sh:2"* ]]
+  run sf run --mode crash --keep --out "${BATS_TEST_TMPDIR}/out2"
+  [ "$status" -eq 0 ]
+  local got=("${BATS_TEST_TMPDIR}"/out2/session-*/runs/ref1/ws/got)
+  [[ "$(cat "${got[0]}")" == */.sf-home/conf ]]
+
+  mkscript "other.sh" "echo other > other"
+  run sf points --out "${BATS_TEST_TMPDIR}/out3" "${BATS_TEST_TMPDIR}/other.sh"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"other.sh:2"* ]]
+}

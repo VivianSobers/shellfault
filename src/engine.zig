@@ -551,6 +551,8 @@ pub fn writeCase(
         .script = b.ctx.abs_script,
         .args = b.ctx.argv[2..],
         .fixture = b.ctx.abs_fixture,
+        .scenario = if (b.ctx.scenario) |sc| sc.path else null,
+        .scenario_sha256 = if (b.ctx.scenario) |sc| &sc.sha256 else null,
         .seed = 1,
         .sample_seed = if (opts.selection == .sample) opts.seed else null,
         .timeout_s = b.ctx.timeout_s,

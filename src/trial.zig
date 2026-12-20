@@ -3,6 +3,7 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 const session = @import("session.zig");
+const state = @import("state.zig");
 const workspace = @import("workspace.zig");
 const supervise = @import("supervise.zig");
 const manifest = @import("manifest.zig");
@@ -117,6 +118,17 @@ pub const Reference = struct {
     stable: []const trace.Boundary,
 };
 
+fn phaseEnv(gpa: Allocator, io: std.Io, ref: Reference, ws: []const u8, ctl: []const u8, mode: []const u8, fault_env: ?[]const u8, opts: Options) !std.process.Environ.Map {
+    const phase_run = workspace.Run{ .root = "", .ws = ws, .ctl = ctl };
+    var env = try workspace.env(gpa, io, phase_run, &ref.ctx.base_env, opts.seed);
+    errdefer env.deinit();
+    try env.put("BASH_ENV", ref.ctx.preload_path);
+    try env.put("SF_MODE", mode);
+    try env.put("SF_MARK_END", "1");
+    if (fault_env) |f| try env.put("SF_FAULT", f);
+    return env;
+}
+
 fn runPhase(
     gpa: Allocator,
     io: std.Io,
@@ -128,13 +140,10 @@ fn runPhase(
     fault_env: ?[]const u8,
     opts: Options,
 ) !supervise.Result {
-    const phase_run = workspace.Run{ .root = "", .ws = ws, .ctl = ctl };
-    var env = try workspace.env(gpa, io, phase_run, &ref.ctx.base_env, opts.seed);
+    var env = try phaseEnv(gpa, io, ref, ws, ctl, mode, fault_env, opts);
     defer env.deinit();
-    try env.put("BASH_ENV", ref.ctx.preload_path);
-    try env.put("SF_MODE", mode);
-    try env.put("SF_MARK_END", "1");
-    if (fault_env) |f| try env.put("SF_FAULT", f);
+    const argv = try ref.ctx.runArgv(gpa, env.get("HOME") orelse "");
+    defer session.Context.freeRunArgv(gpa, argv);
 
     const stdout_path = try std.Io.Dir.path.join(gpa, &.{ ctl, "stdout.log" });
     defer gpa.free(stdout_path);
@@ -144,7 +153,7 @@ fn runPhase(
     defer gpa.free(marker);
 
     return supervise.run(gpa, .{
-        .argv = ref.ctx.argv,
+        .argv = argv,
         .env = &env,
         .cwd = ws,
         .stdout_path = stdout_path,
@@ -156,11 +165,9 @@ fn runPhase(
     });
 }
 
-fn buildManifest(gpa: Allocator, io: std.Io, ws: []const u8) !manifest.Manifest {
-    var real_buf: [std.Io.Dir.max_path_bytes]u8 = undefined;
-    var tokens_buf: [2][]const u8 = undefined;
-    const tokens = try session.getWsTokens(io, ws, &real_buf, &tokens_buf);
-    return manifest.build(gpa, io, ws, &workspace.default_ignores, tokens);
+/// The end state of the trial workspace, captured the way the reference runs were.
+fn buildManifest(gpa: Allocator, io: std.Io, ref: Reference, ws: []const u8) !manifest.Manifest {
+    return state.capture(gpa, io, ref.ctx.state, ws, &.{});
 }
 
 /// Runs the trial named `name` (its directory under session/runs) with `fault` armed.
@@ -220,7 +227,7 @@ pub fn run(gpa: Allocator, io: std.Io, ref: Reference, name: []const u8, fault: 
     var faulted_changes: ?[]manifest.Change = null;
     errdefer if (faulted_changes) |c| manifest.freeChanges(gpa, c);
     if (fault == .fail and !faulted.timed_out) {
-        const fm = try buildManifest(gpa, io, created.ws);
+        const fm = try buildManifest(gpa, io, ref, created.ws);
         defer fm.deinit(gpa);
         faulted_changes = try manifest.diff(gpa, ref.manifest, fm);
     }
@@ -232,7 +239,7 @@ pub fn run(gpa: Allocator, io: std.Io, ref: Reference, name: []const u8, fault: 
         recovery = try runPhase(gpa, io, ref, created.ws, recovery_ctl, recovery_run_id, "recovery", null, opts);
     }
 
-    const recovered = try buildManifest(gpa, io, created.ws);
+    const recovered = try buildManifest(gpa, io, ref, created.ws);
     errdefer recovered.deinit(gpa);
     const recovered_changes = try manifest.diff(gpa, ref.manifest, recovered);
     errdefer manifest.freeChanges(gpa, recovered_changes);
@@ -302,7 +309,7 @@ test "crash trial on a three-line script" {
     const out_dir = try std.Io.Dir.path.join(gpa, &.{ dir_path, "out" });
     defer gpa.free(out_dir);
 
-    var b = try session.baseline(gpa, io, .{ .script = script_path, .out = out_dir });
+    var b = try session.baseline(gpa, io, .{ .script = script_path, .out = out_dir }, null);
     defer b.deinit(gpa);
     defer session.deinitErrors(gpa);
 

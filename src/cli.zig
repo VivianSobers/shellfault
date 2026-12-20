@@ -28,7 +28,10 @@ pub const RunOptions = struct {
     seed: ?u64 = null,
     keep: bool = false,
     fail_kind: FailKind = .before,
+    /// Scenario file given with `-f`. When null, `./shellfault.lua` is used if it exists.
+    scenario: ?[]const u8 = null,
 };
+
 
 pub const FailKind = enum {
     before,
@@ -203,6 +206,8 @@ pub fn parse(gpa: Allocator, argv: []const []const u8) !Options {
             run_opts.mode = try parseEnumArg(Mode, "mode", v);
         } else if (try optValue(argv, &i, "--fail-kind", null)) |v| {
             run_opts.fail_kind = try parseEnumArg(FailKind, "failure kind", v);
+        } else if (try optValue(argv, &i, "--scenario", "-f")) |v| {
+            run_opts.scenario = v;
         } else if (std.mem.eql(u8, arg, "--keep")) {
             run_opts.keep = true;
         } else if (std.mem.eql(u8, arg, "--exhaustive")) {
@@ -243,10 +248,7 @@ pub fn parse(gpa: Allocator, argv: []const []const u8) !Options {
         }
     }
 
-    if (!script_set) {
-        err_msg = "missing script argument";
-        return error.Usage;
-    }
+    // A scenario file may name the script, so a missing script is checked once the scenario is loaded.
 
     if (run_opts.selection == .sample and run_opts.seed == null) {
         err_msg = "--sample needs --seed, so the subset can be reproduced";
@@ -292,4 +294,11 @@ test "parses replay with a shell point" {
     const opts = try parse(std.testing.allocator, &argv);
     try std.testing.expectEqualStrings("cases/0001-crash-KILL-2", opts.replay.case_dir);
     try std.testing.expectEqual(ShellAt.crash, opts.replay.shell);
+}
+
+test "parses a scenario file" {
+    const argv = [_][]const u8{ "run", "-f", "sc.lua" };
+    const opts = try parse(std.testing.allocator, &argv);
+    try std.testing.expectEqualStrings("sc.lua", opts.run.scenario.?);
+    try std.testing.expectEqualStrings("", opts.run.script);
 }

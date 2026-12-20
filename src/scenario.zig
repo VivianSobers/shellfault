@@ -1,0 +1,318 @@
+//! Lua scenarios: a `shellfault.lua` file that returns a table describing how to set up, run and judge a
+//! script. The file runs in a sandboxed Lua state.
+const std = @import("std");
+const Allocator = std.mem.Allocator;
+const testing = std.testing;
+const c = @import("c");
+const manifest = @import("manifest.zig");
+const case = @import("case.zig");
+
+pub const allowed_keys = [_][:0]const u8{
+    "script", "args",
+};
+
+pub var err_msg: []const u8 = "";
+var err_buf: [1024]u8 = undefined;
+
+fn fail(comptime fmt: []const u8, args: anytype) error{Scenario} {
+    err_msg = std.fmt.bufPrint(&err_buf, fmt, args) catch "scenario error";
+    return error.Scenario;
+}
+
+/// Copies the Lua error on top of the stack into `err_msg` and pops it.
+fn failFromLua(l: *c.lua_State, what: []const u8) error{Scenario} {
+    var len: usize = 0;
+    const p = c.lua_tolstring(l, -1, &len);
+    const msg: []const u8 = if (p != null) p[0..len] else "(no message)";
+    const e = fail("{s}: {s}", .{ what, msg });
+    c.lua_settop(l, -2);
+    return e;
+}
+
+/// True for a path relative to a root that stays inside it.
+pub fn isContainedPath(path: []const u8) bool {
+    if (path.len == 0 or path[0] == '/') return false;
+    var it = std.mem.splitScalar(u8, path, '/');
+    while (it.next()) |part| {
+        if (std.mem.eql(u8, part, "..")) return false;
+    }
+    return true;
+}
+
+fn upvalueString(l: *c.lua_State, i: c_int) []const u8 {
+    var len: usize = 0;
+    const p = c.lua_tolstring(l, c.lua_upvalueindex(i), &len);
+    return p[0..len];
+}
+
+fn argString(l: *c.lua_State, i: c_int) ?[]const u8 {
+    if (c.lua_type(l, i) != c.LUA_TSTRING) return null;
+    var len: usize = 0;
+    const p = c.lua_tolstring(l, i, &len);
+    return p[0..len];
+}
+
+fn raise(l: *c.lua_State, comptime fmt: []const u8, args: anytype) c_int {
+    var buf: [1024]u8 = undefined;
+    const msg = std.fmt.bufPrint(&buf, fmt, args) catch "error";
+    _ = c.lua_pushlstring(l, msg.ptr, msg.len);
+    return c.lua_error(l);
+}
+
+fn joinZ(buf: []u8, root: []const u8, rel: []const u8) ?[:0]const u8 {
+    return std.fmt.bufPrintSentinel(buf, "{s}/{s}", .{ root, rel }, 0) catch null;
+}
+
+fn readWhole(path_z: [:0]const u8, out: *std.ArrayList(u8), gpa: Allocator) !void {
+    const fd = std.c.open(path_z.ptr, .{ .ACCMODE = .RDONLY }, @as(std.c.mode_t, 0));
+    if (fd < 0) return error.FileNotFound;
+    defer _ = std.c.close(fd);
+    var buf: [65536]u8 = undefined;
+    while (true) {
+        const n = std.c.read(fd, &buf, buf.len);
+        if (n < 0) return error.ReadFailed;
+        if (n == 0) break;
+        try out.appendSlice(gpa, buf[0..@intCast(n)]);
+    }
+}
+
+/// `read(path)` for the sandbox's dofile: a file inside the scenario directory (upvalue 1).
+fn luaRead(lp: ?*c.lua_State) callconv(.c) c_int {
+    const l = lp.?;
+    const rel = argString(l, 1) orelse return raise(l, "expected a path", .{});
+    if (!isContainedPath(rel)) return raise(l, "path outside the scenario directory: {s}", .{rel});
+    var buf: [std.Io.Dir.max_path_bytes]u8 = undefined;
+    const path_z = joinZ(&buf, upvalueString(l, 1), rel) orelse return raise(l, "path too long", .{});
+    var out: std.ArrayList(u8) = .empty;
+    defer out.deinit(std.heap.c_allocator);
+    readWhole(path_z, &out, std.heap.c_allocator) catch return raise(l, "cannot read {s}", .{rel});
+    _ = c.lua_pushlstring(l, out.items.ptr, out.items.len);
+    return 1;
+}
+
+/// `glob(pattern, path)`: the same matcher shellfault uses for ignore rules.
+fn luaGlob(lp: ?*c.lua_State) callconv(.c) c_int {
+    const l = lp.?;
+    const pattern = argString(l, 1) orelse return raise(l, "glob: expected a pattern", .{});
+    const path = argString(l, 2) orelse return raise(l, "glob: expected a path", .{});
+    c.lua_pushboolean(l, @intFromBool(manifest.matchGlob(pattern, path)));
+    return 1;
+}
+
+/// Runs before the scenario: removes everything that reaches outside the scenario directory.
+const sandbox_prelude =
+    \\local read, glob = ...
+    \\io = nil
+    \\package = nil
+    \\require = nil
+    \\debug = nil
+    \\loadfile = nil
+    \\collectgarbage = nil
+    \\local o = os
+    \\os = { time = o.time, clock = o.clock, date = o.date, difftime = o.difftime, getenv = o.getenv }
+    \\local raw_load = load
+    \\load = function(chunk, name, mode, env)
+    \\  return raw_load(chunk, name, "t", env)
+    \\end
+    \\dofile = function(path)
+    \\  local text = read(path)
+    \\  local fn, err = raw_load(text, "@" .. path, "t")
+    \\  if not fn then error(err, 2) end
+    \\  return fn()
+    \\end
+    \\sf_glob = glob
+;
+
+pub const Scenario = struct {
+    arena: std.heap.ArenaAllocator,
+    l: *c.lua_State,
+    path: []const u8,
+    dir: []const u8,
+    sha256: [64]u8,
+    script: ?[]const u8 = null,
+    args: ?[]const []const u8 = null,
+
+    pub fn deinit(self: *Scenario, gpa: Allocator) void {
+        c.lua_close(self.l);
+        self.arena.deinit();
+        gpa.destroy(self);
+    }
+
+    fn str(self: *Scenario, idx: c_int) ![]const u8 {
+        var len: usize = 0;
+        const p = c.lua_tolstring(self.l, idx, &len);
+        return self.arena.allocator().dupe(u8, p[0..len]);
+    }
+
+    /// The scenario directory joined with a relative path from the scenario.
+    fn resolve(self: *Scenario, rel: []const u8) ![]const u8 {
+        if (std.fs.path.isAbsolute(rel)) return self.arena.allocator().dupe(u8, rel);
+        return std.fs.path.join(self.arena.allocator(), &.{ self.dir, rel });
+    }
+
+};
+
+fn checkType(l: *c.lua_State, key: []const u8, want: c_int, what: []const u8) !void {
+    if (c.lua_type(l, -1) != want) return fail("scenario key \"{s}\" must be {s}", .{ key, what });
+}
+
+fn stringList(s: *Scenario, key: []const u8) ![]const []const u8 {
+    const l = s.l;
+    try checkType(l, key, c.LUA_TTABLE, "a list of strings");
+    const n: usize = @intCast(c.lua_rawlen(l, -1));
+    const out = try s.arena.allocator().alloc([]const u8, n);
+    for (out, 1..) |*o, i| {
+        _ = c.lua_rawgeti(l, -1, @intCast(i));
+        if (c.lua_type(l, -1) != c.LUA_TSTRING) {
+            c.lua_settop(l, -2);
+            return fail("scenario key \"{s}\" must be a list of strings", .{key});
+        }
+        o.* = try s.str(-1);
+        c.lua_settop(l, -2);
+    }
+    return out;
+}
+
+/// Loads and checks a scenario file. The returned scenario owns its Lua state.
+pub fn load(gpa: Allocator, io: std.Io, path_in: []const u8) !*Scenario {
+    err_msg = "";
+    const self = try gpa.create(Scenario);
+    errdefer gpa.destroy(self);
+    self.* = .{
+        .arena = std.heap.ArenaAllocator.init(gpa),
+        .l = undefined,
+        .path = "",
+        .dir = "",
+        .sha256 = undefined,
+    };
+    errdefer self.arena.deinit();
+    const a = self.arena.allocator();
+
+    var real_buf: [std.Io.Dir.max_path_bytes]u8 = undefined;
+    const real_len = std.Io.Dir.cwd().realPathFile(io, path_in, &real_buf) catch return fail("cannot open scenario {s}", .{path_in});
+    self.path = try a.dupe(u8, real_buf[0..real_len]);
+    self.dir = std.fs.path.dirname(self.path) orelse "/";
+
+    const text = std.Io.Dir.cwd().readFileAlloc(io, self.path, a, .limited(16 * 1024 * 1024)) catch return fail("cannot read scenario {s}", .{path_in});
+    self.sha256 = case.sha256Hex(text);
+
+    const l = c.luaL_newstate() orelse return error.OutOfMemory;
+    self.l = l;
+    errdefer c.lua_close(l);
+    c.luaL_openlibs(l);
+
+    if (c.luaL_loadbufferx(l, sandbox_prelude.ptr, sandbox_prelude.len, "=sandbox", "t") != c.LUA_OK) return failFromLua(l, "sandbox");
+    _ = c.lua_pushlstring(l, self.dir.ptr, self.dir.len);
+    c.lua_pushcclosure(l, luaRead, 1);
+    c.lua_pushcclosure(l, luaGlob, 0);
+    if (c.lua_pcallk(l, 2, 0, 0, 0, null) != c.LUA_OK) return failFromLua(l, "sandbox");
+
+    const chunk_name = try std.fmt.allocPrintSentinel(a, "@{s}", .{std.fs.path.basename(self.path)}, 0);
+    if (c.luaL_loadbufferx(l, text.ptr, text.len, chunk_name.ptr, "t") != c.LUA_OK) return failFromLua(l, "scenario");
+    if (c.lua_pcallk(l, 0, 1, 0, 0, null) != c.LUA_OK) return failFromLua(l, "scenario");
+    if (c.lua_type(l, -1) != c.LUA_TTABLE) return fail("the scenario must return a table", .{});
+
+    // Unknown keys are mistakes, not extensions.
+    c.lua_pushnil(l);
+    while (c.lua_next(l, -2) != 0) {
+        if (c.lua_type(l, -2) != c.LUA_TSTRING) return fail("scenario keys must be names", .{});
+        var klen: usize = 0;
+        const kp = c.lua_tolstring(l, -2, &klen);
+        const key = kp[0..klen];
+        var known = false;
+        for (allowed_keys) |k| {
+            if (std.mem.eql(u8, k, key)) known = true;
+        }
+        if (!known) return fail("unknown scenario key \"{s}\"", .{key});
+        c.lua_settop(l, -2);
+    }
+
+    const tbl = c.lua_gettop(l);
+    inline for (allowed_keys) |key| {
+        _ = c.lua_getfield(l, tbl, key.ptr);
+        if (c.lua_type(l, -1) != c.LUA_TNIL) try readKey(self, key);
+        c.lua_settop(l, tbl);
+    }
+    c.lua_settop(l, tbl - 1);
+    return self;
+}
+
+fn readKey(s: *Scenario, comptime key: []const u8) !void {
+    const l = s.l;
+    if (comptime std.mem.eql(u8, key, "script")) {
+        try checkType(l, key, c.LUA_TSTRING, "a path");
+        s.script = try s.resolve(try s.str(-1));
+    } else if (comptime std.mem.eql(u8, key, "args")) {
+        s.args = try stringList(s, key);
+    }
+}
+
+fn writeScenario(dir: std.Io.Dir, io: std.Io, name: []const u8, text: []const u8) !void {
+    try dir.writeFile(io, .{ .sub_path = name, .data = text });
+}
+
+fn tmpPath(gpa: Allocator, io: std.Io, tmp: *std.testing.TmpDir, name: []const u8) ![]u8 {
+    var buf: [std.Io.Dir.max_path_bytes]u8 = undefined;
+    const n = try tmp.dir.realPath(io, &buf);
+    return std.fs.path.join(gpa, &.{ buf[0..n], name });
+}
+
+fn expectLoadError(text: []const u8, want: []const u8) !void {
+    const gpa = testing.allocator;
+    const io = testing.io;
+    var tmp = testing.tmpDir(.{});
+    defer tmp.cleanup();
+    try writeScenario(tmp.dir, io, "s.lua", text);
+    const p = try tmpPath(gpa, io, &tmp, "s.lua");
+    defer gpa.free(p);
+    try testing.expectError(error.Scenario, load(gpa, io, p));
+    if (std.mem.indexOf(u8, err_msg, want) == null) {
+        std.debug.print("error \"{s}\" does not mention \"{s}\"\n", .{ err_msg, want });
+        return error.TestUnexpectedResult;
+    }
+}
+
+test "scenario must return a table with known keys" {
+    try expectLoadError("return 3", "must return a table");
+    try expectLoadError("return { scirpt = 'x.sh' }", "unknown scenario key \"scirpt\"");
+    try expectLoadError("return { args = 'x' }", "\"args\" must be a list of strings");
+}
+
+test "sandbox blocks commands, files, binary chunks and escapes" {
+    try expectLoadError("os.execute('true') return {}", "field 'execute'");
+    try expectLoadError("io.popen('true') return {}", "global 'io'");
+    try expectLoadError("local f = load(string.dump(function() end)) f() return {}", "attempt to call");
+    try expectLoadError("dofile('/etc/passwd') return {}", "outside the scenario directory");
+    try expectLoadError("dofile('../x.lua') return {}", "outside the scenario directory");
+    try expectLoadError("require('os') return {}", "global 'require'");
+}
+
+test "scenario values are read" {
+    const gpa = testing.allocator;
+    const io = testing.io;
+    var tmp = testing.tmpDir(.{});
+    defer tmp.cleanup();
+    try writeScenario(tmp.dir, io, "lib.lua", "return { '--prefix' }");
+    try writeScenario(tmp.dir, io, "s.lua",
+        \\local extra = dofile("lib.lua")
+        \\return {
+        \\  script = "install.sh",
+        \\  args = { extra[1], "$HOME/.local" },
+        \\}
+    );
+    const p = try tmpPath(gpa, io, &tmp, "s.lua");
+    defer gpa.free(p);
+    const s = try load(gpa, io, p);
+    defer s.deinit(gpa);
+    try testing.expect(std.mem.endsWith(u8, s.script.?, "/install.sh"));
+    try testing.expectEqual(@as(usize, 2), s.args.?.len);
+    try testing.expectEqualStrings("--prefix", s.args.?[0]);
+}
+
+test "scenario paths cannot escape" {
+    try testing.expect(isContainedPath("etc/app.conf"));
+    try testing.expect(!isContainedPath("/etc/passwd"));
+    try testing.expect(!isContainedPath("../x"));
+    try testing.expect(!isContainedPath("a/../../x"));
+    try testing.expect(!isContainedPath(""));
+}
