@@ -80,3 +80,16 @@ setup() {
   [ "$status" -eq 0 ]
   [[ "$output" == *"findings: 0"* ]]
 }
+
+@test "webhook once: a notification sent before a crash is sent again on recovery" {
+  run sf run -f "${CORPUS_DIR}/webhook-once/shellfault.lua" --mode crash --out "${BATS_TEST_TMPDIR}/out" "${CORPUS_DIR}/webhook-once/buggy.sh"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"DOUBLE   crash KILL"*"echo finished > build/status"* ]]
+  [[ "$output" == *"DOUBLE   crash KILL     end"* ]]
+}
+
+@test "webhook once: recording the notification before sending it passes" {
+  run sf run -f "${CORPUS_DIR}/webhook-once/shellfault.lua" --mode crash --out "${BATS_TEST_TMPDIR}/out" "${CORPUS_DIR}/webhook-once/fixed.sh"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"findings: 0"* ]]
+}

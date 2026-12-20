@@ -131,3 +131,13 @@ LUA
   [ "$status" -eq 0 ]
   [[ "$output" == *"findings: 0"* ]]
 }
+
+@test "a case recorded with a scenario replays with it" {
+  run sf run -f "${CORPUS_DIR}/webhook-once/shellfault.lua" --mode crash --out "${BATS_TEST_TMPDIR}/out" "${CORPUS_DIR}/webhook-once/buggy.sh"
+  [ "$status" -eq 1 ]
+  local cases=("${BATS_TEST_TMPDIR}"/out/session-*/cases/*)
+  [ "$(grep -c '^curl' "${cases[0]}/effects.log")" = "2" ]
+  run sf replay "${cases[0]}"
+  [ "$status" -eq 0 ]
+  [[ "$output" == "REPRODUCED: DOUBLE"* ]]
+}
