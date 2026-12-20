@@ -537,7 +537,7 @@ pub fn baseline(gpa: Allocator, io: std.Io, opts: cli.RunOptions, sc: ?*scenario
     var base_env = try getSystemEnvMap(gpa);
     errdefer base_env.deinit();
 
-    const ignores = try state.ignoreList(gpa);
+    const ignores = try state.ignoreList(gpa, sc);
     errdefer gpa.free(ignores);
 
     // The context the reference runs share with every later run of the session.

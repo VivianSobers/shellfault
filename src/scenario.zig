@@ -16,7 +16,7 @@ pub const Fixture = union(enum) {
 };
 
 pub const allowed_keys = [_][:0]const u8{
-    "script", "args", "fixture",
+    "script", "args", "fixture", "ignore",
 };
 
 pub var err_msg: []const u8 = "";
@@ -234,6 +234,7 @@ pub const Scenario = struct {
     script: ?[]const u8 = null,
     args: ?[]const []const u8 = null,
     fixture: Fixture = .none,
+    ignore: []const []const u8 = &.{},
 
     pub fn deinit(self: *Scenario, gpa: Allocator) void {
         c.lua_close(self.l);
@@ -377,6 +378,8 @@ fn readKey(s: *Scenario, comptime key: []const u8) !void {
             c.lua_pushvalue(l, -1);
             s.fixture = .{ .func = c.luaL_ref(l, c.LUA_REGISTRYINDEX) };
         } else return fail("scenario key \"fixture\" must be a directory or a function", .{});
+    } else if (comptime std.mem.eql(u8, key, "ignore")) {
+        s.ignore = try stringList(s, key);
     }
 }
 
@@ -408,7 +411,7 @@ fn expectLoadError(text: []const u8, want: []const u8) !void {
 test "scenario must return a table with known keys" {
     try expectLoadError("return 3", "must return a table");
     try expectLoadError("return { scirpt = 'x.sh' }", "unknown scenario key \"scirpt\"");
-    try expectLoadError("return { args = 'x' }", "\"args\" must be a list of strings");
+    try expectLoadError("return { ignore = 'x' }", "\"ignore\" must be a list of strings");
 }
 
 test "sandbox blocks commands, files, binary chunks and escapes" {
@@ -425,12 +428,13 @@ test "scenario values are read" {
     const io = testing.io;
     var tmp = testing.tmpDir(.{});
     defer tmp.cleanup();
-    try writeScenario(tmp.dir, io, "lib.lua", "return { '--prefix' }");
+    try writeScenario(tmp.dir, io, "lib.lua", "return { 'var/log/*' }");
     try writeScenario(tmp.dir, io, "s.lua",
         \\local extra = dofile("lib.lua")
         \\return {
         \\  script = "install.sh",
-        \\  args = { extra[1], "$HOME/.local" },
+        \\  args = { "--prefix", "$HOME/.local" },
+        \\  ignore = { "*.pid", extra[1] },
         \\}
     );
     const p = try tmpPath(gpa, io, &tmp, "s.lua");
@@ -439,7 +443,7 @@ test "scenario values are read" {
     defer s.deinit(gpa);
     try testing.expect(std.mem.endsWith(u8, s.script.?, "/install.sh"));
     try testing.expectEqual(@as(usize, 2), s.args.?.len);
-    try testing.expectEqualStrings("--prefix", s.args.?[0]);
+    try testing.expectEqualStrings("var/log/*", s.ignore[1]);
 }
 
 test "fixture paths cannot escape" {

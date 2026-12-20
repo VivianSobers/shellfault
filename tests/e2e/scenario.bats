@@ -71,3 +71,14 @@ LUA
   [ "$status" -eq 2 ]
   [[ "$output" == *"outside the fixture"* ]]
 }
+
+@test "ignored paths do not count as changes" {
+  mkscript "t.sh" 'echo "$$ $RANDOM" > run.pid; echo ok > state'
+  run sf run --mode crash --out "${BATS_TEST_TMPDIR}/out" "${BATS_TEST_TMPDIR}/t.sh"
+  [ "$status" -eq 2 ]
+  [[ "$output" == *"run.pid"* ]]
+  printf 'return { ignore = { "*.pid" } }\n' | scenario
+  run sf run -f "$SC/shellfault.lua" --mode crash --out "${BATS_TEST_TMPDIR}/out" "${BATS_TEST_TMPDIR}/t.sh"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"findings: 0"* ]]
+}

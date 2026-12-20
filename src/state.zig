@@ -1,4 +1,4 @@
-//! The end state of a run: the workspace manifest with ignore rules applied.
+//! The end state of a run: the workspace manifest with the scenario's ignore rules applied.
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 const manifest = @import("manifest.zig");
@@ -6,18 +6,19 @@ const workspace = @import("workspace.zig");
 const scenario = @import("scenario.zig");
 
 pub const Settings = struct {
-    /// Default ignores.
+    /// Default ignores plus the scenario's.
     ignores: []const []const u8,
     scenario: ?*scenario.Scenario = null,
     bash_exe: []const u8,
     timeout_s: u32,
 };
 
-/// Default ignores, owned by the caller.
-pub fn ignoreList(gpa: Allocator) ![]const []const u8 {
+/// Default ignores followed by the scenario's, owned by the caller.
+pub fn ignoreList(gpa: Allocator, sc: ?*scenario.Scenario) ![]const []const u8 {
     var list: std.ArrayList([]const u8) = .empty;
     errdefer list.deinit(gpa);
     try list.appendSlice(gpa, &workspace.default_ignores);
+    if (sc) |s| try list.appendSlice(gpa, s.ignore);
     return list.toOwnedSlice(gpa);
 }
 
