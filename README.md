@@ -114,6 +114,7 @@ file contents and symlink targets, so runs in different directories compare equa
 | `STUCK` | the recovery run exited nonzero | yes |
 | `DRIFT` | the recovery run exited 0, but its state differs from the reference | yes |
 | `DOUBLE` | an effect the scenario marks `once` happened twice across the faulted and recovery runs | yes |
+| `ESCAPED` | the trial wrote or removed something outside its workspace that the reference run did not | yes |
 | `RERUN` | a second run over a finished state failed or changed it | yes |
 | `DIVERGED` | the faulted run took a different path than the reference before the fault, or never reached it | no, inconclusive |
 | `TIMEOUT` | a run went past its time limit | no, inconclusive |
@@ -137,6 +138,10 @@ shellfault run [options] [SCRIPT] [-- ARGS...]
         --keep               keep the recovered workspace in each case directory
     -f, --scenario FILE      Lua scenario (default ./shellfault.lua when it exists)
         --allow CMD          run CMD for real instead of its stub (repeatable; git or git:push)
+        --contain BACKEND    none | unshare | container | sandbox (default unshare on Linux,
+                             sandbox on macOS)
+        --image IMAGE        container image for --contain container
+        --unsafe             allow running as root without containment
 shellfault points [options] SCRIPT [-- ARGS...]
                              list the crash points and external calls of a reference run
 shellfault replay CASE [--shell[=crash|recovery]]
@@ -189,6 +194,7 @@ Every trial that does not pass writes `cases/NNNN-MODE-WHAT-POINT/`:
 | `trace.log` | the faulted run's command trace, up to the fault |
 | `faulted.out`, `recovery.out` | stdout and stderr of both runs |
 | `effects.log` | calls to stubbed commands in both runs, when there were any |
+| `escaped.txt` | paths the trial wrote or removed outside its workspace, for `ESCAPED` |
 | `state.manifest` | the recovered end state |
 | `state.diff` | what differs from the reference, with a unified diff for small text files |
 | `reference.manifest`, `reference.trace`, `reference.stable` | the reference, so the case replays on its own |
@@ -277,6 +283,52 @@ The Lua state is sandboxed: there is no `io`, `require`, `package` or `debug`, `
 `clock`, `date`, `difftime` and `getenv`, `load` takes text chunks only, and `dofile` reads files inside the
 scenario's directory only.
 
+## Containment
+
+The workspace and the stubs cover scripts that stay in their working directory, `HOME` and `TMPDIR`. A
+containment backend covers the rest of the machine.
+
+| Backend | Platform | What it does |
+|---|---|---|
+| `unshare` | Linux, default | each run gets new user, mount and network namespaces. Every top-level directory except the one holding the output directory is mounted as an overlay, so writes outside the workspace land in an upper layer inside the session. They never reach the machine, and a trial that makes them is `ESCAPED`, with the exact paths. Only the loopback network exists. |
+| `sandbox` | macOS, default | each run goes through `sandbox-exec` with a profile that denies writes outside the run's directory and all network access. Such writes fail with `Operation not permitted`, so the script sees an error rather than shellfault reporting `ESCAPED`. |
+| `container` | Linux, macOS | each run is a Docker or Podman container from `--image`, with the session mounted at the same path, no network, and the image's own Bash. Paths `docker diff` shows as added or removed outside the session are reported as `ESCAPED`. Use it for scripts that need a real package manager. |
+| `none` | any | the workspace and the stubs only. |
+
+Every backend also reports a write next to the workspace, such as one through `"$HOME/../.."`, as
+`ESCAPED`; those paths start with `<run>/`. When the reference run itself writes outside the workspace,
+shellfault reports that once at the start and trials only report other paths.
+
+At startup shellfault checks the backend. If the check fails it warns and runs with `none`:
+
+```
+shellfault: warning: containment unshare is not available (cannot create user and mount namespaces (on Ubuntu, AppArmor may restrict unprivileged user namespaces)); running without containment
+```
+
+On Ubuntu 23.10 and later this usually means AppArmor restricts unprivileged user namespaces. Either allow
+them for shellfault with a profile in `/etc/apparmor.d/shellfault`, then run
+`sudo apparmor_parser -r /etc/apparmor.d/shellfault`:
+
+```
+abi <abi/4.0>,
+include <tunables/global>
+
+profile shellfault /usr/local/bin/shellfault flags=(unconfined) {
+  userns,
+}
+```
+
+or allow them for every program with `sudo sysctl kernel.apparmor_restrict_unprivileged_userns=0`.
+
+shellfault refuses to run as root without containment, because a script run as root can change the whole
+machine. `--unsafe` overrides that.
+
+Known gaps of `unshare`: directories that are themselves special mounts (such as `/opt` or `/mnt` on some
+systems) cannot be overlaid and are listed as not covered on the `contain:` line. When shellfault does not
+run as root, writes into world-writable directories owned by root, like `/var/tmp`, fail with a permission
+error, and writes into the top level of an overlaid directory, like `/etc`, succeed inside the trial
+although they would fail on the machine; both are reported.
+
 ## Limits
 
 - Bash only. The preload works with Bash 3.2 (the macOS system Bash) to 5.3.
@@ -290,10 +342,9 @@ scenario's directory only.
   command name is computed at run time (`$cmd args`) are not failed either.
 - A script that replaces the `DEBUG` trap stops being traced from there on; `shellfault points` says where.
 - Stubs only replace commands the traced Bash runs by name or path, like failure wrappers. A program that
-  is not the traced Bash (a Python script, `make`) can still reach the network or the system. Containment
-  backends, parallel trials and machine-readable reports are planned in
-  `docs/plans/2026-11-30-shellfault-m4-m7.md`. Until then, run shellfault only on scripts that are safe to
-  run on the machine apart from the stubbed commands.
+  is not the traced Bash (a Python script, `make`) can still reach the network or the system unless a
+  containment backend stops it. With `--contain none`, run shellfault only on scripts that are safe to run
+  on the machine apart from the stubbed commands.
 
 ## Development
 
