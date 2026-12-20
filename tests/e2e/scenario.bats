@@ -82,3 +82,16 @@ LUA
   [ "$status" -eq 0 ]
   [[ "$output" == *"findings: 0"* ]]
 }
+
+@test "normalizers clean file contents before comparing, and their errors are setup errors" {
+  mkscript "t.sh" 'echo "built at $(date +%s%N)" > stamp'
+  run sf run --mode crash --out "${BATS_TEST_TMPDIR}/out" "${BATS_TEST_TMPDIR}/t.sh"
+  [ "$status" -eq 2 ]
+  printf 'return { normalize = { stamp = function(t) return (t:gsub("%%d+", "N")) end } }\n' | scenario
+  run sf run -f "$SC/shellfault.lua" --mode crash --out "${BATS_TEST_TMPDIR}/out" "${BATS_TEST_TMPDIR}/t.sh"
+  [ "$status" -eq 0 ]
+  printf 'return { normalize = { stamp = function(t) error("bad stamp") end } }\n' | scenario
+  run sf run -f "$SC/shellfault.lua" --mode crash --out "${BATS_TEST_TMPDIR}/out" "${BATS_TEST_TMPDIR}/t.sh"
+  [ "$status" -eq 2 ]
+  [[ "$output" == *"bad stamp"* ]]
+}

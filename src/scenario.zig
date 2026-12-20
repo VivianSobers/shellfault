@@ -7,6 +7,11 @@ const c = @import("c");
 const manifest = @import("manifest.zig");
 const case = @import("case.zig");
 
+pub const Normalizer = struct {
+    glob: []const u8,
+    ref: c_int,
+};
+
 pub const Fixture = union(enum) {
     none,
     /// Absolute path of a directory to copy.
@@ -16,7 +21,7 @@ pub const Fixture = union(enum) {
 };
 
 pub const allowed_keys = [_][:0]const u8{
-    "script", "args", "fixture", "ignore",
+    "script", "args", "fixture", "ignore", "normalize",
 };
 
 pub var err_msg: []const u8 = "";
@@ -235,6 +240,7 @@ pub const Scenario = struct {
     args: ?[]const []const u8 = null,
     fixture: Fixture = .none,
     ignore: []const []const u8 = &.{},
+    normalize: []const Normalizer = &.{},
 
     pub fn deinit(self: *Scenario, gpa: Allocator) void {
         c.lua_close(self.l);
@@ -276,6 +282,23 @@ pub const Scenario = struct {
             c.lua_setfield(l, -2, f.name);
         }
         if (c.lua_pcallk(l, 1, 0, 0, 0, null) != c.LUA_OK) return failFromLua(l, "fixture");
+    }
+
+    /// The text after the normalizer for `rel`, or null when no normalizer applies.
+    pub fn normalizeText(self: *Scenario, gpa: Allocator, rel: []const u8, text: []const u8) !?[]u8 {
+        for (self.normalize) |n| {
+            if (!manifest.matchGlob(n.glob, rel)) continue;
+            const l = self.l;
+            _ = c.lua_rawgeti(l, c.LUA_REGISTRYINDEX, n.ref);
+            _ = c.lua_pushlstring(l, text.ptr, text.len);
+            if (c.lua_pcallk(l, 1, 1, 0, 0, null) != c.LUA_OK) return failFromLua(l, "normalize");
+            defer c.lua_settop(l, -2);
+            if (c.lua_type(l, -1) != c.LUA_TSTRING) return fail("normalize[\"{s}\"] must return a string", .{n.glob});
+            var len: usize = 0;
+            const p = c.lua_tolstring(l, -1, &len);
+            return try gpa.dupe(u8, p[0..len]);
+        }
+        return null;
     }
 };
 
@@ -366,6 +389,7 @@ pub fn load(gpa: Allocator, io: std.Io, path_in: []const u8) !*Scenario {
 
 fn readKey(s: *Scenario, comptime key: []const u8) !void {
     const l = s.l;
+    const a = s.arena.allocator();
     if (comptime std.mem.eql(u8, key, "script")) {
         try checkType(l, key, c.LUA_TSTRING, "a path");
         s.script = try s.resolve(try s.str(-1));
@@ -380,6 +404,19 @@ fn readKey(s: *Scenario, comptime key: []const u8) !void {
         } else return fail("scenario key \"fixture\" must be a directory or a function", .{});
     } else if (comptime std.mem.eql(u8, key, "ignore")) {
         s.ignore = try stringList(s, key);
+    } else if (comptime std.mem.eql(u8, key, "normalize")) {
+        try checkType(l, key, c.LUA_TTABLE, "a table of path = function");
+        var list: std.ArrayList(Normalizer) = .empty;
+        c.lua_pushnil(l);
+        while (c.lua_next(l, -2) != 0) {
+            if (c.lua_type(l, -2) != c.LUA_TSTRING or c.lua_type(l, -1) != c.LUA_TFUNCTION) {
+                return fail("normalize entries must be path = function", .{});
+            }
+            const glob = try s.str(-2);
+            const ref = c.luaL_ref(l, c.LUA_REGISTRYINDEX);
+            try list.append(a, .{ .glob = glob, .ref = ref });
+        }
+        s.normalize = try list.toOwnedSlice(a);
     }
 }
 
@@ -435,6 +472,7 @@ test "scenario values are read" {
         \\  script = "install.sh",
         \\  args = { "--prefix", "$HOME/.local" },
         \\  ignore = { "*.pid", extra[1] },
+        \\  normalize = { ["etc/app.conf"] = function(t) return (t:gsub("generated=[^\n]*", "generated=X")) end },
         \\}
     );
     const p = try tmpPath(gpa, io, &tmp, "s.lua");
@@ -444,6 +482,10 @@ test "scenario values are read" {
     try testing.expect(std.mem.endsWith(u8, s.script.?, "/install.sh"));
     try testing.expectEqual(@as(usize, 2), s.args.?.len);
     try testing.expectEqualStrings("var/log/*", s.ignore[1]);
+    const n = (try s.normalizeText(gpa, "etc/app.conf", "a\ngenerated=123\n")).?;
+    defer gpa.free(n);
+    try testing.expectEqualStrings("a\ngenerated=X\n", n);
+    try testing.expect((try s.normalizeText(gpa, "other", "x")) == null);
 }
 
 test "fixture paths cannot escape" {

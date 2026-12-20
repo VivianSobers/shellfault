@@ -29,7 +29,7 @@ pub const Context = struct {
     /// Workspace of the first reference run, kept for diffs against recovered files.
     ref_ws: []const u8,
     timeout_s: u32,
-    /// How end states are captured: the ignore rules.
+    /// How end states are captured: ignore rules, the scenario's normalizers.
     state: state.Settings,
     scenario: ?*scenario_mod.Scenario = null,
 

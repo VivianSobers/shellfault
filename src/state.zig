@@ -1,4 +1,5 @@
-//! The end state of a run: the workspace manifest with the scenario's ignore rules applied.
+//! The end state of a run: the workspace manifest with the scenario's ignore rules and normalizers
+//! applied.
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 const manifest = @import("manifest.zig");
@@ -56,6 +57,24 @@ pub fn capture(
 
     var m = try manifest.build(gpa, io, ws, settings.ignores, tokens);
     errdefer m.deinit(gpa);
+    const sc = settings.scenario orelse return m;
+
+    if (sc.normalize.len > 0) {
+        for (m.entries) |*e| {
+            if (e.kind != .file) continue;
+            const path = try std.fs.path.join(gpa, &.{ ws, e.path });
+            defer gpa.free(path);
+            const raw = std.Io.Dir.cwd().readFileAlloc(io, path, gpa, .limited(manifest.max_normalize_file_size)) catch continue;
+            defer gpa.free(raw);
+            const replaced = try manifest.replaceTokens(gpa, raw, tokens);
+            defer if (replaced) |r| gpa.free(r);
+            const text = replaced orelse raw;
+            const normalized = (try sc.normalizeText(gpa, e.path, text)) orelse continue;
+            defer gpa.free(normalized);
+            std.crypto.hash.sha2.Sha256.hash(normalized, &e.sha256, .{});
+            e.size = normalized.len;
+        }
+    }
 
     return m;
 }
