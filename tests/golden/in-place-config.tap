@@ -1,0 +1,15 @@
+TAP version 13
+1..8
+ok 1 - rerun over a finished state
+ok 2 - reference run stays in its workspace
+ok 3 - crash KILL 1 buggy.sh:2 set -euo pipefail
+ok 4 - crash KILL 2 buggy.sh:5 grep -q '^port=' app.conf
+ok 5 - crash KILL 3 buggy.sh:6 echo "\# added by setup" >> app.conf
+not ok 6 - crash KILL 4 buggy.sh:7 echo "port=8080" >> app.conf
+  ---
+  verdict: DRIFT
+  trial: 4
+  case: 'cases/0004-crash-KILL-4'
+  ...
+ok 7 - crash KILL end
+ok 8 - fail grep\#1 2 buggy.sh:5 grep -q '^port=' app.conf

@@ -13,6 +13,7 @@ const manifest = @import("manifest.zig");
 const workspace = @import("workspace.zig");
 const scenario = @import("scenario.zig");
 const contain = @import("contain.zig");
+const build_options = @import("build_options");
 
 pub const Out = struct {
     gpa: Allocator,
@@ -547,6 +548,8 @@ pub const Recorder = struct {
     lines: std.ArrayList(u8) = .empty,
     rows: std.ArrayList(u8) = .empty,
     session_dir: []const u8,
+    /// Record without printing, for --format other than text.
+    quiet: bool = false,
 
     pub fn deinit(self: *Recorder) void {
         self.lines.deinit(self.gpa);
@@ -556,9 +559,17 @@ pub const Recorder = struct {
     pub fn line(self: *Recorder, comptime fmt: []const u8, args: anytype) void {
         const text = std.fmt.allocPrint(self.gpa, fmt, args) catch return;
         defer self.gpa.free(text);
-        std.Io.File.stdout().writeStreamingAll(self.io, text) catch {};
+        if (!self.quiet) std.Io.File.stdout().writeStreamingAll(self.io, text) catch {};
         self.lines.appendSlice(self.gpa, "line\t") catch return;
         appendEscaped(self.gpa, &self.lines, std.mem.trimEnd(u8, text, "\n")) catch return;
+        self.lines.append(self.gpa, '\n') catch return;
+        self.flush();
+    }
+
+    /// A fact about the session for machine-readable reports, not printed.
+    pub fn meta(self: *Recorder, key: []const u8, value: []const u8) void {
+        self.lines.print(self.gpa, "meta\t{s}\t", .{key}) catch return;
+        appendEscaped(self.gpa, &self.lines, value) catch return;
         self.lines.append(self.gpa, '\n') catch return;
         self.flush();
     }
@@ -573,8 +584,10 @@ pub const Recorder = struct {
         defer self.gpa.free(text);
         const esc = escapesText(self.gpa, escapes) catch return;
         defer self.gpa.free(esc);
-        std.Io.File.stdout().writeStreamingAll(self.io, text) catch {};
-        printEscapeLines(self.gpa, self.io, esc);
+        if (!self.quiet) {
+            std.Io.File.stdout().writeStreamingAll(self.io, text) catch {};
+            printEscapeLines(self.gpa, self.io, esc);
+        }
         self.rows.print(self.gpa, "{d}\t{s}\t{s}\t", .{ r.number, r.mode, r.verdict }) catch return;
         appendEscaped(self.gpa, &self.rows, r.what) catch return;
         self.rows.append(self.gpa, '\t') catch return;
@@ -839,8 +852,11 @@ pub fn writeCase(
 
 /// Runs a whole session and returns the exit status.
 pub fn run(gpa: Allocator, io: std.Io, opts: cli.RunOptions, b: *session.Baseline) !u8 {
-    var rec = Recorder{ .gpa = gpa, .io = io, .out = .{ .gpa = gpa, .io = io }, .session_dir = b.ctx.session_dir };
+    var rec = Recorder{ .gpa = gpa, .io = io, .out = .{ .gpa = gpa, .io = io }, .session_dir = b.ctx.session_dir, .quiet = opts.format != .text };
     defer rec.deinit();
+    rec.meta("script", b.ctx.abs_script);
+    rec.meta("version", build_options.version);
+    rec.meta("contain", @tagName(b.ctx.contain.backend));
     var summary = Summary{};
 
     var rerun_finding = false;
@@ -949,6 +965,9 @@ pub fn run(gpa: Allocator, io: std.Io, opts: cli.RunOptions, b: *session.Baselin
         rec.line("findings: {d} (cases in {s}/cases)\n", .{ findings, b.ctx.session_dir });
     } else {
         rec.line("findings: {d}\n", .{findings});
+    }
+    if (opts.format != .text) {
+        _ = try @import("report.zig").printFormatted(gpa, io, b.ctx.session_dir, opts.format);
     }
     return if (findings > 0) 1 else 0;
 }

@@ -1,0 +1,303 @@
+//! Machine-readable reports (TAP), built from a finished session's records: session.tsv,
+//! trials.tsv and the cases directory. `run --format` prints one at the end of a session, and
+//! `report --format` prints one for any recorded session.
+const std = @import("std");
+const Allocator = std.mem.Allocator;
+const trace = @import("trace.zig");
+const verdict = @import("verdict.zig");
+
+pub const Format = enum {
+    text,
+    tap,
+};
+
+pub const Trial = struct {
+    number: usize,
+    mode: []const u8,
+    verdict: verdict.Verdict,
+    what: []const u8,
+    point: []const u8,
+    location: []const u8,
+    command: []const u8,
+    /// "wrote /etc/x" lines.
+    escapes: []const []const u8,
+    /// cases/NNNN-..., when the trial did not pass.
+    case_dir: ?[]const u8,
+};
+
+pub const Session = struct {
+    arena: std.heap.ArenaAllocator,
+    session_dir: []const u8,
+    script: []const u8 = "",
+    version: []const u8 = "",
+    contain: []const u8 = "none",
+    /// The RERUN line and its detail lines, when the rerun check found something.
+    rerun: ?[]const u8 = null,
+    rerun_detail: []const []const u8 = &.{},
+    /// "wrote /etc/x" lines for what the reference run wrote outside its workspace.
+    reference_escapes: []const []const u8 = &.{},
+    findings: usize = 0,
+    trials: []const Trial = &.{},
+
+    pub fn deinit(self: *Session) void {
+        self.arena.deinit();
+    }
+};
+
+fn readIn(gpa: Allocator, io: std.Io, dir: []const u8, name: []const u8) ![]u8 {
+    const path = try std.fs.path.join(gpa, &.{ dir, name });
+    defer gpa.free(path);
+    return std.Io.Dir.cwd().readFileAlloc(io, path, gpa, .limited(256 * 1024 * 1024));
+}
+
+/// Reads a session directory's records.
+pub fn load(gpa: Allocator, io: std.Io, session_dir: []const u8) !Session {
+    var s: Session = .{ .arena = .init(gpa), .session_dir = undefined };
+    errdefer s.arena.deinit();
+    const a = s.arena.allocator();
+    s.session_dir = try a.dupe(u8, session_dir);
+
+    const lines = try readIn(a, io, session_dir, "session.tsv");
+    const rows = readIn(a, io, session_dir, "trials.tsv") catch "";
+
+    // Case directories by trial number.
+    var cases = std.AutoHashMap(usize, []const u8).init(a);
+    const cases_path = try std.fs.path.join(a, &.{ session_dir, "cases" });
+    if (std.Io.Dir.cwd().openDir(io, cases_path, .{ .iterate = true })) |dir_const| {
+        var dir = dir_const;
+        defer dir.close(io);
+        var it = dir.iterate();
+        while (try it.next(io)) |e| {
+            if (e.kind != .directory or e.name.len < 5) continue;
+            const n = std.fmt.parseInt(usize, e.name[0..4], 10) catch continue;
+            try cases.put(n, try std.fmt.allocPrint(a, "cases/{s}", .{e.name}));
+        }
+    } else |_| {}
+
+    var rerun_detail: std.ArrayList([]const u8) = .empty;
+    var ref_escapes: std.ArrayList([]const u8) = .empty;
+    const Section = enum { none, rerun, escapes };
+    var section: Section = .none;
+    var line_it = std.mem.splitScalar(u8, lines, '\n');
+    while (line_it.next()) |raw| {
+        if (raw.len == 0) continue;
+        var fields = std.mem.splitScalar(u8, raw, '\t');
+        const tag = fields.next() orelse continue;
+        if (std.mem.eql(u8, tag, "meta")) {
+            const key = fields.next() orelse continue;
+            const value = try trace.unescapeCommand(a, fields.rest());
+            if (std.mem.eql(u8, key, "script")) s.script = value;
+            if (std.mem.eql(u8, key, "version")) s.version = value;
+            if (std.mem.eql(u8, key, "contain")) s.contain = value;
+            continue;
+        }
+        if (!std.mem.eql(u8, tag, "line")) {
+            section = .none;
+            continue;
+        }
+        const text = try trace.unescapeCommand(a, fields.rest());
+        if (std.mem.startsWith(u8, text, "  ")) {
+            switch (section) {
+                .rerun => try rerun_detail.append(a, text[2..]),
+                .escapes => try ref_escapes.append(a, text[2..]),
+                .none => {},
+            }
+            continue;
+        }
+        section = .none;
+        if (std.mem.startsWith(u8, text, "RERUN: ")) {
+            s.rerun = text["RERUN: ".len..];
+            section = .rerun;
+        } else if (std.mem.startsWith(u8, text, "ESCAPED: the reference run")) {
+            section = .escapes;
+        } else if (std.mem.startsWith(u8, text, "findings: ")) {
+            const num = text["findings: ".len..];
+            const end = std.mem.indexOfScalar(u8, num, ' ') orelse num.len;
+            s.findings = std.fmt.parseInt(usize, num[0..end], 10) catch 0;
+        }
+    }
+    s.rerun_detail = try rerun_detail.toOwnedSlice(a);
+    s.reference_escapes = try ref_escapes.toOwnedSlice(a);
+
+    var trials: std.ArrayList(Trial) = .empty;
+    var row_it = std.mem.splitScalar(u8, rows, '\n');
+    while (row_it.next()) |raw| {
+        if (raw.len == 0) continue;
+        var f = std.mem.splitScalar(u8, raw, '\t');
+        const number = std.fmt.parseInt(usize, f.next() orelse continue, 10) catch continue;
+        const mode = f.next() orelse continue;
+        const v = verdict.Verdict.parse(f.next() orelse continue) orelse continue;
+        const what = try trace.unescapeCommand(a, f.next() orelse "");
+        const point = try trace.unescapeCommand(a, f.next() orelse "");
+        const location = try trace.unescapeCommand(a, f.next() orelse "");
+        const command = try trace.unescapeCommand(a, f.next() orelse "");
+        const esc_text = try trace.unescapeCommand(a, f.next() orelse "");
+        var escapes: std.ArrayList([]const u8) = .empty;
+        var esc_it = std.mem.tokenizeScalar(u8, esc_text, '\n');
+        while (esc_it.next()) |e| try escapes.append(a, e);
+        try trials.append(a, .{
+            .number = number,
+            .mode = mode,
+            .verdict = v,
+            .what = what,
+            .point = point,
+            .location = location,
+            .command = command,
+            .escapes = try escapes.toOwnedSlice(a),
+            .case_dir = cases.get(number),
+        });
+    }
+    s.trials = try trials.toOwnedSlice(a);
+    return s;
+}
+
+fn inconclusive(v: verdict.Verdict) bool {
+    return v == .DIVERGED or v == .TIMEOUT;
+}
+
+/// "crash KILL 4 install.sh:7 cp a b", the name of a trial in TAP.
+fn trialName(gpa: Allocator, t: Trial) ![]u8 {
+    if (t.location.len == 0) return std.fmt.allocPrint(gpa, "{s} {s} {s}", .{ t.mode, t.what, t.point });
+    return std.fmt.allocPrint(gpa, "{s} {s} {s} {s} {s}", .{ t.mode, t.what, t.point, t.location, t.command });
+}
+
+/// A YAML string in single quotes.
+fn yamlString(gpa: Allocator, out: *std.ArrayList(u8), text: []const u8) !void {
+    try out.append(gpa, '\'');
+    for (text) |c| {
+        switch (c) {
+            '\'' => try out.appendSlice(gpa, "''"),
+            '\n' => try out.appendSlice(gpa, " "),
+            else => try out.append(gpa, c),
+        }
+    }
+    try out.append(gpa, '\'');
+}
+
+/// A TAP description cannot hold a newline or start a directive with '#'.
+fn tapText(gpa: Allocator, out: *std.ArrayList(u8), text: []const u8) !void {
+    for (text) |c| {
+        switch (c) {
+            '\n' => try out.append(gpa, ' '),
+            '#' => try out.appendSlice(gpa, "\\#"),
+            else => try out.append(gpa, c),
+        }
+    }
+}
+
+/// TAP version 13: the session's own checks first (rerun, writes outside the workspace), then one test per
+/// trial. Inconclusive trials are skipped.
+pub fn tap(gpa: Allocator, s: Session) ![]u8 {
+    var out: std.ArrayList(u8) = .empty;
+    errdefer out.deinit(gpa);
+    try out.print(gpa, "TAP version 13\n1..{d}\n", .{s.trials.len + 2});
+
+    if (s.rerun) |r| {
+        try out.appendSlice(gpa, "not ok 1 - rerun over a finished state\n  ---\n  verdict: RERUN\n  message: ");
+        try yamlString(gpa, &out, r);
+        try out.append(gpa, '\n');
+        if (s.rerun_detail.len > 0) {
+            try out.appendSlice(gpa, "  changes:\n");
+            for (s.rerun_detail) |d| {
+                try out.appendSlice(gpa, "    - ");
+                try yamlString(gpa, &out, d);
+                try out.append(gpa, '\n');
+            }
+        }
+        try out.appendSlice(gpa, "  ...\n");
+    } else try out.appendSlice(gpa, "ok 1 - rerun over a finished state\n");
+
+    if (s.reference_escapes.len > 0) {
+        try out.appendSlice(gpa, "not ok 2 - reference run stays in its workspace\n  ---\n  verdict: ESCAPED\n  paths:\n");
+        for (s.reference_escapes) |e| {
+            try out.appendSlice(gpa, "    - ");
+            try yamlString(gpa, &out, e);
+            try out.append(gpa, '\n');
+        }
+        try out.appendSlice(gpa, "  ...\n");
+    } else try out.appendSlice(gpa, "ok 2 - reference run stays in its workspace\n");
+
+    for (s.trials, 3..) |t, n| {
+        const name = try trialName(gpa, t);
+        defer gpa.free(name);
+        const failed = t.verdict.isFinding();
+        try out.print(gpa, "{s} {d} - ", .{ if (failed) "not ok" else "ok", n });
+        try tapText(gpa, &out, name);
+        if (inconclusive(t.verdict)) try out.print(gpa, " # SKIP inconclusive: {s}", .{@tagName(t.verdict)});
+        try out.append(gpa, '\n');
+        if (failed) {
+            try out.print(gpa, "  ---\n  verdict: {s}\n  trial: {d}\n", .{ @tagName(t.verdict), t.number });
+            if (t.case_dir) |c| {
+                try out.appendSlice(gpa, "  case: ");
+                try yamlString(gpa, &out, c);
+                try out.append(gpa, '\n');
+            }
+            if (t.escapes.len > 0) {
+                try out.appendSlice(gpa, "  paths:\n");
+                for (t.escapes) |e| {
+                    try out.appendSlice(gpa, "    - ");
+                    try yamlString(gpa, &out, e);
+                    try out.append(gpa, '\n');
+                }
+            }
+            try out.appendSlice(gpa, "  ...\n");
+        }
+    }
+    return out.toOwnedSlice(gpa);
+}
+
+pub fn render(gpa: Allocator, format: Format, s: Session) ![]u8 {
+    return switch (format) {
+        .text => unreachable,
+        .tap => tap(gpa, s),
+    };
+}
+
+const testing = std.testing;
+
+fn sample(gpa: Allocator) !Session {
+    var s: Session = .{ .arena = .init(gpa), .session_dir = "/out/session-1" };
+    const a = s.arena.allocator();
+    s.script = "/w/install.sh";
+    s.version = "0.2.0";
+    s.contain = "unshare";
+    s.findings = 2;
+    const trials = try a.alloc(Trial, 3);
+    trials[0] = .{ .number = 1, .mode = "crash", .verdict = .PASS, .what = "KILL", .point = "1", .location = "install.sh:2", .command = "mkdir -p a", .escapes = &.{}, .case_dir = null };
+    trials[1] = .{ .number = 2, .mode = "crash", .verdict = .DRIFT, .what = "KILL", .point = "2", .location = "install.sh:3", .command = "echo \"x\" >> a/<conf>", .escapes = &.{}, .case_dir = "cases/0002-crash-KILL-2" };
+    const esc = try a.alloc([]const u8, 1);
+    esc[0] = "wrote /etc/x";
+    trials[2] = .{ .number = 3, .mode = "fail", .verdict = .ESCAPED, .what = "cp#1", .point = "before", .location = "install.sh:4", .command = "cp a b", .escapes = esc, .case_dir = "cases/0003-fail-cp_1-before" };
+    s.trials = trials;
+    return s;
+}
+
+test "tap report" {
+    const gpa = testing.allocator;
+    var s = try sample(gpa);
+    defer s.deinit();
+    const text = try tap(gpa, s);
+    defer gpa.free(text);
+    try testing.expectEqualStrings(
+        \\TAP version 13
+        \\1..5
+        \\ok 1 - rerun over a finished state
+        \\ok 2 - reference run stays in its workspace
+        \\ok 3 - crash KILL 1 install.sh:2 mkdir -p a
+        \\not ok 4 - crash KILL 2 install.sh:3 echo "x" >> a/<conf>
+        \\  ---
+        \\  verdict: DRIFT
+        \\  trial: 2
+        \\  case: 'cases/0002-crash-KILL-2'
+        \\  ...
+        \\not ok 5 - fail cp\#1 before install.sh:4 cp a b
+        \\  ---
+        \\  verdict: ESCAPED
+        \\  trial: 3
+        \\  case: 'cases/0003-fail-cp_1-before'
+        \\  paths:
+        \\    - 'wrote /etc/x'
+        \\  ...
+        \\
+    , text);
+}
