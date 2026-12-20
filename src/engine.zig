@@ -158,6 +158,36 @@ fn callOrder(calls: []const trace.Call, c: trace.Call) usize {
     return calls.len;
 }
 
+/// One line per path: "wrote /etc/x" or "removed /etc/y".
+pub fn escapesText(gpa: Allocator, list: []const contain.Escape) ![]u8 {
+    var out: std.ArrayList(u8) = .empty;
+    errdefer out.deinit(gpa);
+    for (list) |e| try out.print(gpa, "{s} {s}\n", .{ if (e.removed) "removed" else "wrote", e.path });
+    return out.toOwnedSlice(gpa);
+}
+
+/// Parses escapesText output.
+pub fn parseEscapes(gpa: Allocator, text: []const u8) ![]contain.Escape {
+    var out: std.ArrayList(contain.Escape) = .empty;
+    errdefer {
+        for (out.items) |e| gpa.free(e.path);
+        out.deinit(gpa);
+    }
+    var it = std.mem.tokenizeScalar(u8, text, '\n');
+    while (it.next()) |line| {
+        if (std.mem.startsWith(u8, line, "wrote ")) {
+            try out.append(gpa, .{ .path = try gpa.dupe(u8, line["wrote ".len..]), .removed = false });
+        } else if (std.mem.startsWith(u8, line, "removed ")) {
+            try out.append(gpa, .{ .path = try gpa.dupe(u8, line["removed ".len..]), .removed = true });
+        }
+    }
+    return out.toOwnedSlice(gpa);
+}
+
+fn printEscapes(rec: *Recorder, list: []const contain.Escape) void {
+    for (list) |e| rec.line("  {s} {s}\n", .{ if (e.removed) "removed" else "wrote", e.path });
+}
+
 pub fn pointInfo(bd: trace.Boundary) scenario.PointInfo {
     return .{ .id = bd.id, .file = bd.source, .line = bd.line, .funcs = bd.funcs, .command = bd.command };
 }
@@ -580,6 +610,16 @@ pub fn writeCase(
     try case.writeFile(io, dir, "reference.manifest", cc.ref_manifest_text);
     try case.writeFile(io, dir, "reference.trace", cc.ref_trace_text);
     try case.writeFile(io, dir, "reference.stable", cc.ref_stable_text);
+    if (outcome.escaped.len > 0) {
+        const text = try escapesText(gpa, outcome.escaped);
+        defer gpa.free(text);
+        try case.writeFile(io, dir, "escaped.txt", text);
+    }
+    if (b.ctx.ref_escapes.len > 0) {
+        const text = try escapesText(gpa, b.ctx.ref_escapes);
+        defer gpa.free(text);
+        try case.writeFile(io, dir, "reference.escaped", text);
+    }
 
     if (opts.keep) {
         const ws_copy = try std.Io.Dir.path.join(gpa, &.{ dir_path, "workspace" });
@@ -675,6 +715,13 @@ pub fn run(gpa: Allocator, io: std.Io, opts: cli.RunOptions, b: *session.Baselin
         defer gpa.free(text);
         rec.line("{s}", .{text});
     }
+    // A reference run that writes outside its workspace is a finding by itself; trials then only report
+    // other paths.
+    const ref_escaped = b.ctx.ref_escapes.len > 0;
+    if (ref_escaped) {
+        rec.line("ESCAPED: the reference run wrote outside the workspace\n", .{});
+        for (b.ctx.ref_escapes) |e| rec.line("  {s} {s}\n", .{ if (e.removed) "removed" else "wrote", e.path });
+    }
     rec.line("baseline ok: {d} crash points, {d} external commands\n", .{ b.crash_points.len, externals.count() });
 
     const ref: trial.Reference = .{
@@ -711,6 +758,7 @@ pub fn run(gpa: Allocator, io: std.Io, opts: cli.RunOptions, b: *session.Baselin
             defer outcome.deinit(gpa);
             var loc_buf: [std.Io.Dir.max_path_bytes + 16]u8 = undefined;
             rec.row(rowFor(b.ctx.abs_script, number, .crash, outcome.verdict, @tagName(opts.signal), p, &loc_buf));
+            printEscapes(&rec, outcome.escaped);
             crash_summary.add(outcome.verdict);
             summary.add(outcome.verdict);
             if (outcome.verdict != .PASS) {
@@ -747,6 +795,7 @@ pub fn run(gpa: Allocator, io: std.Io, opts: cli.RunOptions, b: *session.Baselin
             const what = std.fmt.bufPrint(&what_buf, "{s}#{d}", .{ p.fault.fail.name, p.fault.fail.call }) catch p.fault.fail.name;
             var loc_buf: [std.Io.Dir.max_path_bytes + 16]u8 = undefined;
             rec.row(rowFor(b.ctx.abs_script, number, .fail, outcome.verdict, what, p, &loc_buf));
+            printEscapes(&rec, outcome.escaped);
             fail_summary.add(outcome.verdict);
             summary.add(outcome.verdict);
             if (outcome.verdict != .PASS) {
@@ -768,7 +817,7 @@ pub fn run(gpa: Allocator, io: std.Io, opts: cli.RunOptions, b: *session.Baselin
         for (unwrappable) |l| rec.line("{s}", .{l});
     }
 
-    const findings = summary.findings + @intFromBool(rerun_finding);
+    const findings = summary.findings + @intFromBool(rerun_finding) + @intFromBool(ref_escaped);
     if (summary.trials - summary.counts[@intFromEnum(verdict.Verdict.PASS)] > 0) {
         rec.line("findings: {d} (cases in {s}/cases)\n", .{ findings, b.ctx.session_dir });
     } else {

@@ -44,6 +44,17 @@ pub fn decide(requested: ?Backend, os: std.Target.Os.Tag, check_ok: bool, is_roo
     };
 }
 
+/// A path written or removed outside the workspace.
+pub const Escape = struct {
+    path: []const u8,
+    removed: bool,
+};
+
+pub fn freeEscapes(gpa: Allocator, list: []Escape) void {
+    for (list) |e| gpa.free(e.path);
+    gpa.free(list);
+}
+
 /// The backend chosen for a session, after its startup check.
 pub const Plan = struct {
     backend: Backend = .none,
@@ -257,6 +268,78 @@ pub fn unlockWorkDirs(gpa: Allocator, io: std.Io, root: []const u8) void {
     }
 }
 
+/// What shellfault itself keeps in a run's directory, next to the workspace.
+const run_files = [_][]const u8{ "ws", "ctl", "ctl-recovery", "contain" };
+
+/// Lists what the runs under `root` wrote or removed outside the workspace: every entry in the overlay
+/// upper directories, except directories that only hold other entries.
+pub fn escapes(gpa: Allocator, io: std.Io, plan: Plan, root: []const u8) ![]Escape {
+    var out: std.ArrayList(Escape) = .empty;
+    errdefer {
+        for (out.items) |e| gpa.free(e.path);
+        out.deinit(gpa);
+    }
+    // Anything a run left next to its workspace, through a path like "$HOME/../..", is outside it too.
+    // These are named relative to the run, so that trials and the reference compare.
+    if (std.Io.Dir.cwd().openDir(io, root, .{ .iterate = true })) |dir_const| {
+        var dir = dir_const;
+        defer dir.close(io);
+        var names: std.ArrayList([]const u8) = .empty;
+        defer {
+            for (names.items) |n| gpa.free(n);
+            names.deinit(gpa);
+        }
+        var it = dir.iterate();
+        while (try it.next(io)) |e| {
+            for (run_files) |known| {
+                if (std.mem.eql(u8, e.name, known)) break;
+            } else try names.append(gpa, try gpa.dupe(u8, e.name));
+        }
+        std.sort.pdq([]const u8, names.items, {}, lessThan);
+        for (names.items) |n| {
+            try out.append(gpa, .{ .path = try std.fmt.allocPrint(gpa, "<run>/{s}", .{n}), .removed = false });
+        }
+    } else |_| {}
+    if (plan.backend != .unshare) return out.toOwnedSlice(gpa);
+    for (plan.dirs) |d| {
+        const layer = try layerDir(gpa, root, d);
+        defer gpa.free(layer);
+        const upper = try std.fs.path.join(gpa, &.{ layer, "upper" });
+        defer gpa.free(upper);
+        const m = manifest.build(gpa, io, upper, &.{}, &.{}) catch continue;
+        defer m.deinit(gpa);
+        for (m.entries, 0..) |e, i| {
+            if (e.kind == .dir) {
+                // A directory with entries below it is only the path to them.
+                if (i + 1 < m.entries.len and std.mem.startsWith(u8, m.entries[i + 1].path, e.path) and
+                    m.entries[i + 1].path.len > e.path.len and m.entries[i + 1].path[e.path.len] == '/') continue;
+            }
+            try out.append(gpa, .{
+                .path = try std.fmt.allocPrint(gpa, "{s}/{s}", .{ d, e.path }),
+                // Overlay whiteouts are character devices: the path was removed.
+                .removed = e.kind == .other,
+            });
+        }
+    }
+    return out.toOwnedSlice(gpa);
+}
+
+/// Escapes in `got` that are not in `reference`.
+pub fn newEscapes(gpa: Allocator, got: []const Escape, reference: []const Escape) ![]Escape {
+    var out: std.ArrayList(Escape) = .empty;
+    errdefer {
+        for (out.items) |e| gpa.free(e.path);
+        out.deinit(gpa);
+    }
+    outer: for (got) |e| {
+        for (reference) |r| {
+            if (r.removed == e.removed and std.mem.eql(u8, r.path, e.path)) continue :outer;
+        }
+        try out.append(gpa, .{ .path = try gpa.dupe(u8, e.path), .removed = e.removed });
+    }
+    return out.toOwnedSlice(gpa);
+}
+
 /// Tries every candidate overlay in a throwaway child and keeps the ones that mount.
 fn checkUnshare(gpa: Allocator, io: std.Io, session_dir: []const u8, plan: *Plan) !bool {
     if (builtin.os.tag != .linux) return false;
@@ -389,3 +472,12 @@ test "top-level directory of a path" {
 }
 
 
+test "escapes the reference also had are left out" {
+    const gpa = testing.allocator;
+    const got = [_]Escape{ .{ .path = "/etc/a", .removed = false }, .{ .path = "/etc/b", .removed = false } };
+    const ref = [_]Escape{.{ .path = "/etc/a", .removed = false }};
+    const n = try newEscapes(gpa, &got, &ref);
+    defer freeEscapes(gpa, n);
+    try testing.expectEqual(@as(usize, 1), n.len);
+    try testing.expectEqualStrings("/etc/b", n[0].path);
+}

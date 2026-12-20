@@ -35,8 +35,10 @@ echo escaped > \"$target\""
   if [[ "$output" == *"not available"* ]]; then
     skip "unprivileged user namespaces are not available here"
   fi
-  [ "$status" -eq 0 ]
+  [ "$status" -eq 1 ]
   [[ "$output" == *"contain: unshare"* ]]
+  [[ "$output" == *"ESCAPED: the reference run wrote outside the workspace"* ]]
+  [[ "$output" == *"wrote $target"* ]]
   [ ! -e "$target" ]
   local net=("${BATS_TEST_TMPDIR}"/out/session-*/runs/ref1/ws/net)
   [ "$(cat "${net[0]}")" = down ]

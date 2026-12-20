@@ -100,6 +100,8 @@ pub const Outcome = struct {
     faulted_changes: ?[]manifest.Change,
     recovered_changes: []manifest.Change,
     recovered: manifest.Manifest,
+    /// Paths written or removed outside the workspace that the reference run did not touch.
+    escaped: []contain.Escape,
     verdict: verdict.Verdict,
 
     pub fn deinit(self: *Outcome, gpa: Allocator) void {
@@ -111,6 +113,7 @@ pub const Outcome = struct {
         if (self.faulted_changes) |c| manifest.freeChanges(gpa, c);
         manifest.freeChanges(gpa, self.recovered_changes);
         self.recovered.deinit(gpa);
+        contain.freeEscapes(gpa, self.escaped);
     }
 };
 
@@ -299,6 +302,11 @@ pub fn run(gpa: Allocator, io: std.Io, ref: Reference, name: []const u8, fault: 
     };
     const doubled = if (sc) |x| try onceRepeated(gpa, io, x, created.ctl, recovery_ctl) else false;
 
+    const all_escapes = try session.collectEscapes(gpa, io, ref.ctx, created.root);
+    defer contain.freeEscapes(gpa, all_escapes);
+    const escaped = try contain.newEscapes(gpa, all_escapes, ref.ctx.ref_escapes);
+    errdefer contain.freeEscapes(gpa, escaped);
+
     var v = verdict.classify(.{
         .mode = fault,
         .faulted_exit = faulted.exit,
@@ -311,6 +319,7 @@ pub fn run(gpa: Allocator, io: std.Io, ref: Reference, name: []const u8, fault: 
         .faulted_changes = if (faulted_changes) |c| c.len else 0,
         .optional = optional,
         .doubled = doubled,
+        .escaped = escaped.len > 0,
     });
     if (sc) |x| if (x.check_ref != null) {
         const infos = try gpa.alloc(scenario.ChangeInfo, recovered_changes.len);
@@ -338,6 +347,7 @@ pub fn run(gpa: Allocator, io: std.Io, ref: Reference, name: []const u8, fault: 
         .faulted_changes = faulted_changes,
         .recovered_changes = recovered_changes,
         .recovered = recovered,
+        .escaped = escaped,
         .verdict = v,
     };
 }

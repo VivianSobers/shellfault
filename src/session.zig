@@ -38,6 +38,8 @@ pub const Context = struct {
     contain: contain.Plan = .{},
     /// Why the requested containment backend fell back to none, printed with the session's output.
     contain_warning: ?[]u8 = null,
+    /// What the first reference run wrote outside its workspace; trials report only other paths.
+    ref_escapes: []contain.Escape = &.{},
 
     /// The command line for one run, with "$HOME" in arguments replaced by that run's home.
     pub fn runArgv(self: *const Context, gpa: Allocator, home: []const u8) ![][]const u8 {
@@ -56,6 +58,7 @@ pub const Context = struct {
     pub fn deinit(self: *Context, gpa: Allocator) void {
         self.contain.deinit(gpa);
         if (self.contain_warning) |w| gpa.free(w);
+        contain.freeEscapes(gpa, self.ref_escapes);
         gpa.free(self.state.ignores);
         gpa.free(self.session_dir);
         gpa.free(self.preload_path);
@@ -395,6 +398,11 @@ pub fn superviseContained(
     return res;
 }
 
+/// Everything a run wrote or removed outside its workspace: the overlay upper layers under `root`.
+pub fn collectEscapes(gpa: Allocator, io: std.Io, ctx: *const Context, root: []const u8) ![]contain.Escape {
+    return contain.escapes(gpa, io, ctx.contain, root);
+}
+
 fn referenceRun(
     gpa: Allocator,
     io: std.Io,
@@ -632,6 +640,9 @@ pub fn baseline(gpa: Allocator, io: std.Io, opts: cli.RunOptions, sc: ?*scenario
 
     const ref1_trace = try trace.parse(gpa, ref1_trace_text);
     errdefer ref1_trace.deinit(gpa);
+
+    ctx.ref_escapes = try collectEscapes(gpa, io, &ctx, ref1.root);
+    errdefer contain.freeEscapes(gpa, ctx.ref_escapes);
 
     var ref1_real_buf: [std.Io.Dir.max_path_bytes]u8 = undefined;
     var ref1_tokens_buf: [2][]const u8 = undefined;
