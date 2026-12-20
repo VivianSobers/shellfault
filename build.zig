@@ -79,7 +79,7 @@ pub fn build(b: *std.Build) void {
 
     // Recorded in case files, so a shared case says which build produced it.
     const build_options = b.addOptions();
-    build_options.addOption([]const u8, "version", "0.0.0");
+    build_options.addOption([]const u8, "version", "0.2.0");
     const commit = b.option([]const u8, "commit", "git commit to record in case files") orelse gitCommit(b);
     build_options.addOption([]const u8, "commit", commit);
 
