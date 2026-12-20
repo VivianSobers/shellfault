@@ -418,14 +418,18 @@ pub fn baseline(gpa: Allocator, io: std.Io, opts: cli.RunOptions, sc: ?*scenario
         try std.Io.Dir.path.join(gpa, &.{ cwd, opts.out });
     defer gpa.free(abs_out);
 
-    const abs_fixture = if (opts.fixture) |fix|
+    // The command line's --fixture wins over the scenario's fixture.
+    var abs_fixture = if (opts.fixture) |fix|
         if (std.fs.path.isAbsolute(fix))
             try gpa.dupe(u8, fix)
         else
             try std.Io.Dir.path.join(gpa, &.{ cwd, fix })
-    else
-        null;
+    else if (sc) |s| switch (s.fixture) {
+        .dir => |d| try gpa.dupe(u8, d),
+        else => null,
+    } else null;
     errdefer if (abs_fixture) |fix| gpa.free(fix);
+    const fixture_func = opts.fixture == null and sc != null and sc.?.fixture == .func;
 
     if (abs_fixture) |fix| {
         var fix_buf: [std.Io.Dir.max_path_bytes]u8 = undefined;
@@ -501,6 +505,15 @@ pub fn baseline(gpa: Allocator, io: std.Io, opts: cli.RunOptions, sc: ?*scenario
         var file = try std.Io.Dir.cwd().createFile(io, preload_path, .{});
         defer file.close(io);
         try file.writeStreamingAll(io, preload_bash);
+    }
+
+
+    if (fixture_func) {
+        const dir = try std.Io.Dir.path.join(gpa, &.{ session_dir, "fixture" });
+        errdefer gpa.free(dir);
+        try std.Io.Dir.cwd().createDirPath(io, dir);
+        try sc.?.buildFixture(dir);
+        abs_fixture = dir;
     }
 
     const abs_script = if (std.fs.path.isAbsolute(opts.script))

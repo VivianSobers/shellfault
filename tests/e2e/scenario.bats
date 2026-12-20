@@ -47,3 +47,27 @@ scenario() {
   [ "$status" -eq 0 ]
   [[ "$output" == *"other.sh:2"* ]]
 }
+
+@test "a fixture function builds the workspace and cannot write outside it" {
+  mkscript "t.sh" 'cat conf/app.conf > copy; [ -x bin/tool ]'
+  printf 'port=1\n' > "$SC/app.conf"
+  printf '#!/bin/sh\n' > "$SC/tool"
+  scenario <<'LUA'
+return {
+  fixture = function(sf)
+    sf.mkdir("conf")
+    sf.copy("app.conf", "conf/app.conf")
+    sf.write("bin/tool", "#!/bin/sh\n")
+    sf.chmod("bin/tool", "755")
+  end,
+}
+LUA
+  run sf run -f "$SC/shellfault.lua" --mode crash --out "${BATS_TEST_TMPDIR}/out" "${BATS_TEST_TMPDIR}/t.sh"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"findings: 0"* ]]
+
+  printf 'return { fixture = function(sf) sf.write("../x", "y") end }\n' | scenario
+  run sf run -f "$SC/shellfault.lua" --out "${BATS_TEST_TMPDIR}/out" "${BATS_TEST_TMPDIR}/t.sh"
+  [ "$status" -eq 2 ]
+  [[ "$output" == *"outside the fixture"* ]]
+}

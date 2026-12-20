@@ -7,8 +7,16 @@ const c = @import("c");
 const manifest = @import("manifest.zig");
 const case = @import("case.zig");
 
+pub const Fixture = union(enum) {
+    none,
+    /// Absolute path of a directory to copy.
+    dir: []const u8,
+    /// Registry reference of a function that receives the `sf` API.
+    func: c_int,
+};
+
 pub const allowed_keys = [_][:0]const u8{
-    "script", "args",
+    "script", "args", "fixture",
 };
 
 pub var err_msg: []const u8 = "";
@@ -76,6 +84,18 @@ fn readWhole(path_z: [:0]const u8, out: *std.ArrayList(u8), gpa: Allocator) !voi
     }
 }
 
+fn writeWhole(path_z: [:0]const u8, data: []const u8, mode: std.c.mode_t) !void {
+    const fd = std.c.open(path_z.ptr, .{ .ACCMODE = .WRONLY, .CREAT = true, .TRUNC = true }, mode);
+    if (fd < 0) return error.CannotOpenFile;
+    defer _ = std.c.close(fd);
+    var off: usize = 0;
+    while (off < data.len) {
+        const n = std.c.write(fd, data.ptr + off, data.len - off);
+        if (n <= 0) return error.WriteFailed;
+        off += @intCast(n);
+    }
+}
+
 /// `read(path)` for the sandbox's dofile: a file inside the scenario directory (upvalue 1).
 fn luaRead(lp: ?*c.lua_State) callconv(.c) c_int {
     const l = lp.?;
@@ -97,6 +117,88 @@ fn luaGlob(lp: ?*c.lua_State) callconv(.c) c_int {
     const path = argString(l, 2) orelse return raise(l, "glob: expected a path", .{});
     c.lua_pushboolean(l, @intFromBool(manifest.matchGlob(pattern, path)));
     return 1;
+}
+
+/// Creates each directory of `rel` under `root`, like mkdir -p. False when a path is too long.
+fn mkdirs(root: []const u8, rel: []const u8) bool {
+    var i: usize = 0;
+    while (i <= rel.len) : (i += 1) {
+        if (i == rel.len or rel[i] == '/') {
+            if (i == 0) continue;
+            var buf: [std.Io.Dir.max_path_bytes]u8 = undefined;
+            const p = joinZ(&buf, root, rel[0..i]) orelse return false;
+            _ = std.c.mkdir(p.ptr, 0o755);
+        }
+    }
+    return true;
+}
+
+/// The directory part of a relative path, or "" for a bare name.
+fn parentOf(rel: []const u8) []const u8 {
+    const slash = std.mem.lastIndexOfScalar(u8, rel, '/') orelse return "";
+    return rel[0..slash];
+}
+
+/// sf.mkdir(path): upvalue 1 is the fixture directory.
+fn sfMkdir(lp: ?*c.lua_State) callconv(.c) c_int {
+    const l = lp.?;
+    const rel = argString(l, 1) orelse return raise(l, "sf.mkdir: expected a path", .{});
+    if (!isContainedPath(rel)) return raise(l, "sf.mkdir: path outside the fixture: {s}", .{rel});
+    if (!mkdirs(upvalueString(l, 1), rel)) return raise(l, "path too long", .{});
+    return 0;
+}
+
+/// sf.write(path, text): upvalue 1 is the fixture directory.
+fn sfWrite(lp: ?*c.lua_State) callconv(.c) c_int {
+    const l = lp.?;
+    const rel = argString(l, 1) orelse return raise(l, "sf.write: expected a path", .{});
+    const text = argString(l, 2) orelse return raise(l, "sf.write: expected text", .{});
+    if (!isContainedPath(rel)) return raise(l, "sf.write: path outside the fixture: {s}", .{rel});
+    var buf: [std.Io.Dir.max_path_bytes]u8 = undefined;
+    const p = joinZ(&buf, upvalueString(l, 1), rel) orelse return raise(l, "path too long", .{});
+    if (!mkdirs(upvalueString(l, 1), parentOf(rel))) return raise(l, "path too long", .{});
+    writeWhole(p, text, 0o644) catch return raise(l, "sf.write: cannot write {s}", .{rel});
+    return 0;
+}
+
+/// sf.copy(src, dst): src inside the scenario directory (upvalue 2), dst inside the fixture (upvalue 1).
+fn sfCopy(lp: ?*c.lua_State) callconv(.c) c_int {
+    const l = lp.?;
+    const src = argString(l, 1) orelse return raise(l, "sf.copy: expected a source path", .{});
+    const dst = argString(l, 2) orelse return raise(l, "sf.copy: expected a destination path", .{});
+    if (!isContainedPath(src)) return raise(l, "sf.copy: source outside the scenario directory: {s}", .{src});
+    if (!isContainedPath(dst)) return raise(l, "sf.copy: destination outside the fixture: {s}", .{dst});
+    var sbuf: [std.Io.Dir.max_path_bytes]u8 = undefined;
+    const sp = joinZ(&sbuf, upvalueString(l, 2), src) orelse return raise(l, "path too long", .{});
+    var dbuf: [std.Io.Dir.max_path_bytes]u8 = undefined;
+    const dp = joinZ(&dbuf, upvalueString(l, 1), dst) orelse return raise(l, "path too long", .{});
+    if (!mkdirs(upvalueString(l, 1), parentOf(dst))) return raise(l, "path too long", .{});
+    var out: std.ArrayList(u8) = .empty;
+    defer out.deinit(std.heap.c_allocator);
+    readWhole(sp, &out, std.heap.c_allocator) catch return raise(l, "sf.copy: cannot read {s}", .{src});
+    // Keep the executable bit, the part of the mode a fixture usually needs.
+    const mode: std.c.mode_t = if (std.c.access(sp.ptr, std.c.X_OK) == 0) 0o755 else 0o644;
+    writeWhole(dp, out.items, mode) catch return raise(l, "sf.copy: cannot write {s}", .{dst});
+    _ = std.c.chmod(dp.ptr, mode);
+    return 0;
+}
+
+/// sf.chmod(path, mode): mode as a number such as 493 or a string such as "755".
+fn sfChmod(lp: ?*c.lua_State) callconv(.c) c_int {
+    const l = lp.?;
+    const rel = argString(l, 1) orelse return raise(l, "sf.chmod: expected a path", .{});
+    if (!isContainedPath(rel)) return raise(l, "sf.chmod: path outside the fixture: {s}", .{rel});
+    var mode: std.c.mode_t = 0;
+    if (c.lua_type(l, 2) == c.LUA_TSTRING) {
+        const s = argString(l, 2).?;
+        mode = std.fmt.parseInt(std.c.mode_t, s, 8) catch return raise(l, "sf.chmod: bad mode {s}", .{s});
+    } else if (c.lua_isinteger(l, 2) != 0) {
+        mode = @intCast(c.lua_tointegerx(l, 2, null));
+    } else return raise(l, "sf.chmod: expected a mode", .{});
+    var buf: [std.Io.Dir.max_path_bytes]u8 = undefined;
+    const p = joinZ(&buf, upvalueString(l, 1), rel) orelse return raise(l, "path too long", .{});
+    if (std.c.chmod(p.ptr, mode) != 0) return raise(l, "sf.chmod: cannot change {s}", .{rel});
+    return 0;
 }
 
 /// Runs before the scenario: removes everything that reaches outside the scenario directory.
@@ -131,6 +233,7 @@ pub const Scenario = struct {
     sha256: [64]u8,
     script: ?[]const u8 = null,
     args: ?[]const []const u8 = null,
+    fixture: Fixture = .none,
 
     pub fn deinit(self: *Scenario, gpa: Allocator) void {
         c.lua_close(self.l);
@@ -150,6 +253,29 @@ pub const Scenario = struct {
         return std.fs.path.join(self.arena.allocator(), &.{ self.dir, rel });
     }
 
+    /// Runs the fixture function into `dest`, a new empty directory.
+    pub fn buildFixture(self: *Scenario, dest: []const u8) !void {
+        const ref = switch (self.fixture) {
+            .func => |r| r,
+            else => return,
+        };
+        const l = self.l;
+        _ = c.lua_rawgeti(l, c.LUA_REGISTRYINDEX, ref);
+        c.lua_createtable(l, 0, 4);
+        const fns = [_]struct { name: [*:0]const u8, f: c.lua_CFunction, ups: c_int }{
+            .{ .name = "mkdir", .f = sfMkdir, .ups = 1 },
+            .{ .name = "write", .f = sfWrite, .ups = 1 },
+            .{ .name = "chmod", .f = sfChmod, .ups = 1 },
+            .{ .name = "copy", .f = sfCopy, .ups = 2 },
+        };
+        for (fns) |f| {
+            _ = c.lua_pushlstring(l, dest.ptr, dest.len);
+            if (f.ups == 2) _ = c.lua_pushlstring(l, self.dir.ptr, self.dir.len);
+            c.lua_pushcclosure(l, f.f, f.ups);
+            c.lua_setfield(l, -2, f.name);
+        }
+        if (c.lua_pcallk(l, 1, 0, 0, 0, null) != c.LUA_OK) return failFromLua(l, "fixture");
+    }
 };
 
 fn checkType(l: *c.lua_State, key: []const u8, want: c_int, what: []const u8) !void {
@@ -244,6 +370,13 @@ fn readKey(s: *Scenario, comptime key: []const u8) !void {
         s.script = try s.resolve(try s.str(-1));
     } else if (comptime std.mem.eql(u8, key, "args")) {
         s.args = try stringList(s, key);
+    } else if (comptime std.mem.eql(u8, key, "fixture")) {
+        if (c.lua_type(l, -1) == c.LUA_TSTRING) {
+            s.fixture = .{ .dir = try s.resolve(try s.str(-1)) };
+        } else if (c.lua_type(l, -1) == c.LUA_TFUNCTION) {
+            c.lua_pushvalue(l, -1);
+            s.fixture = .{ .func = c.luaL_ref(l, c.LUA_REGISTRYINDEX) };
+        } else return fail("scenario key \"fixture\" must be a directory or a function", .{});
     }
 }
 
@@ -309,10 +442,43 @@ test "scenario values are read" {
     try testing.expectEqualStrings("--prefix", s.args.?[0]);
 }
 
-test "scenario paths cannot escape" {
+test "fixture paths cannot escape" {
     try testing.expect(isContainedPath("etc/app.conf"));
     try testing.expect(!isContainedPath("/etc/passwd"));
     try testing.expect(!isContainedPath("../x"));
     try testing.expect(!isContainedPath("a/../../x"));
     try testing.expect(!isContainedPath(""));
+
+    const gpa = testing.allocator;
+    const io = testing.io;
+    var tmp = testing.tmpDir(.{});
+    defer tmp.cleanup();
+    try writeScenario(tmp.dir, io, "app.conf", "x=1\n");
+    try writeScenario(tmp.dir, io, "s.lua",
+        \\return { fixture = function(sf)
+        \\  sf.mkdir("etc/sub")
+        \\  sf.copy("app.conf", "etc/app.conf")
+        \\  sf.write("etc/sub/note", "hi")
+        \\  sf.chmod("etc/sub/note", "600")
+        \\end }
+    );
+    try writeScenario(tmp.dir, io, "bad.lua", "return { fixture = function(sf) sf.write('../out', 'x') end }");
+    try tmp.dir.createDirPath(io, "fx");
+    const p = try tmpPath(gpa, io, &tmp, "s.lua");
+    defer gpa.free(p);
+    const fx = try tmpPath(gpa, io, &tmp, "fx");
+    defer gpa.free(fx);
+    const s = try load(gpa, io, p);
+    defer s.deinit(gpa);
+    try s.buildFixture(fx);
+    const got = try tmp.dir.readFileAlloc(io, "fx/etc/app.conf", gpa, .limited(100));
+    defer gpa.free(got);
+    try testing.expectEqualStrings("x=1\n", got);
+
+    const bp = try tmpPath(gpa, io, &tmp, "bad.lua");
+    defer gpa.free(bp);
+    const bad = try load(gpa, io, bp);
+    defer bad.deinit(gpa);
+    try testing.expectError(error.Scenario, bad.buildFixture(fx));
+    try testing.expect(std.mem.indexOf(u8, err_msg, "outside the fixture") != null);
 }
