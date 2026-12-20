@@ -41,7 +41,7 @@ pub const Fixture = union(enum) {
 };
 
 pub const allowed_keys = [_][:0]const u8{
-    "script", "args", "fixture", "ignore", "normalize", "probes", "stubs", "once", "optional",
+    "script", "args", "fixture", "ignore", "normalize", "probes", "stubs", "once", "optional", "select",
 };
 
 pub var err_msg: []const u8 = "";
@@ -248,7 +248,125 @@ const sandbox_prelude =
     \\  return fn()
     \\end
     \\sf_glob = glob
+    \\
+    \\-- Point and call lists for select(): arrays with methods.
+    \\local Points = {}
+    \\Points.__index = Points
+    \\function Points:all()
+    \\  local out = setmetatable({}, Points)
+    \\  for i, p in ipairs(self) do out[i] = p end
+    \\  return out
+    \\end
+    \\function Points:first_and_last_per_line()
+    \\  local first, last = {}, {}
+    \\  for i, p in ipairs(self) do
+    \\    local k = p.file .. ":" .. p.line
+    \\    if first[k] == nil then first[k] = i end
+    \\    last[k] = i
+    \\  end
+    \\  local out = setmetatable({}, Points)
+    \\  for i, p in ipairs(self) do
+    \\    local k = p.file .. ":" .. p.line
+    \\    if first[k] == i or last[k] == i then out[#out + 1] = p end
+    \\  end
+    \\  return out
+    \\end
+    \\function Points:in_file(f)
+    \\  local out = setmetatable({}, Points)
+    \\  for _, p in ipairs(self) do
+    \\    if p.file == f or p.file:sub(-#f - 1) == "/" .. f then out[#out + 1] = p end
+    \\  end
+    \\  return out
+    \\end
+    \\local Calls = {}
+    \\Calls.__index = Calls
+    \\function Calls:all()
+    \\  local out = setmetatable({}, Calls)
+    \\  for i, c in ipairs(self) do out[i] = c end
+    \\  return out
+    \\end
+    \\function Calls:named(cmd)
+    \\  local out = setmetatable({}, Calls)
+    \\  for _, c in ipairs(self) do
+    \\    if c.command == cmd then out[#out + 1] = c end
+    \\  end
+    \\  return out
+    \\end
+    \\sf_points_mt, sf_calls_mt = Points, Calls
 ;
+
+/// A crash point as select() sees it.
+pub const PointInfo = struct {
+    id: []const u8,
+    file: []const u8,
+    line: u32,
+    funcs: []const u8,
+    command: []const u8,
+};
+
+/// A call that a failure trial can fail, as select() sees it: the k-th call of `command`.
+pub const CallInfo = struct {
+    command: []const u8,
+    call: u32,
+    id: []const u8,
+    file: []const u8,
+    line: u32,
+};
+
+pub const CallKey = struct {
+    command: []const u8,
+    call: u32,
+};
+
+/// What select() chose; a null list keeps the default selection.
+pub const Selected = struct {
+    points: ?[]const []const u8 = null,
+    calls: ?[]const CallKey = null,
+
+    pub fn deinit(self: Selected, gpa: Allocator) void {
+        if (self.points) |ps| {
+            for (ps) |p| gpa.free(p);
+            gpa.free(ps);
+        }
+        if (self.calls) |cs| {
+            for (cs) |k| gpa.free(k.command);
+            gpa.free(cs);
+        }
+    }
+
+    pub fn hasPoint(self: Selected, id: []const u8) bool {
+        for (self.points orelse return true) |p| {
+            if (std.mem.eql(u8, p, id)) return true;
+        }
+        return false;
+    }
+
+    pub fn hasCall(self: Selected, command: []const u8, call: u32) bool {
+        for (self.calls orelse return true) |k| {
+            if (k.call == call and std.mem.eql(u8, k.command, command)) return true;
+        }
+        return false;
+    }
+};
+
+fn setString(l: *c.lua_State, key: [:0]const u8, value: []const u8) void {
+    _ = c.lua_pushlstring(l, value.ptr, value.len);
+    c.lua_setfield(l, -2, key);
+}
+
+fn setInt(l: *c.lua_State, key: [:0]const u8, value: anytype) void {
+    c.lua_pushinteger(l, @intCast(value));
+    c.lua_setfield(l, -2, key);
+}
+
+fn pushPoint(l: *c.lua_State, p: PointInfo) void {
+    c.lua_createtable(l, 0, 5);
+    setString(l, "id", p.id);
+    setString(l, "file", p.file);
+    setInt(l, "line", p.line);
+    setString(l, "funcs", p.funcs);
+    setString(l, "command", p.command);
+}
 
 pub const Scenario = struct {
     arena: std.heap.ArenaAllocator,
@@ -265,6 +383,7 @@ pub const Scenario = struct {
     stubs: []const Stub = &.{},
     once: []const Effect = &.{},
     optional: []const Effect = &.{},
+    select_ref: ?c_int = null,
 
     pub fn deinit(self: *Scenario, gpa: Allocator) void {
         c.lua_close(self.l);
@@ -340,6 +459,99 @@ pub const Scenario = struct {
         const found = c.lua_type(l, -1) != c.LUA_TNIL;
         c.lua_settop(l, -3);
         return found;
+    }
+
+    /// Calls `select(points, calls)` and returns what it chose. A list left out (nil) keeps the command
+    /// line's selection for that mode.
+    pub fn select(self: *Scenario, gpa: Allocator, pts: []const PointInfo, calls: []const CallInfo) !Selected {
+        const ref = self.select_ref orelse return .{};
+        const l = self.l;
+        const top = c.lua_gettop(l);
+        defer c.lua_settop(l, top);
+        _ = c.lua_rawgeti(l, c.LUA_REGISTRYINDEX, ref);
+        c.lua_createtable(l, @intCast(pts.len), 0);
+        for (pts, 1..) |p, i| {
+            pushPoint(l, p);
+            c.lua_rawseti(l, -2, @intCast(i));
+        }
+        _ = c.lua_getglobal(l, "sf_points_mt");
+        _ = c.lua_setmetatable(l, -2);
+        c.lua_createtable(l, @intCast(calls.len), 0);
+        for (calls, 1..) |cl, i| {
+            c.lua_createtable(l, 0, 5);
+            setString(l, "command", cl.command);
+            setInt(l, "call", cl.call);
+            setString(l, "id", cl.id);
+            setString(l, "file", cl.file);
+            setInt(l, "line", cl.line);
+            c.lua_rawseti(l, -2, @intCast(i));
+        }
+        _ = c.lua_getglobal(l, "sf_calls_mt");
+        _ = c.lua_setmetatable(l, -2);
+        if (c.lua_pcallk(l, 2, 2, 0, 0, null) != c.LUA_OK) return failFromLua(l, "select");
+
+        var out: Selected = .{};
+        errdefer out.deinit(gpa);
+        // Results sit at -2 (points) and -1 (calls).
+        if (c.lua_type(l, -2) != c.LUA_TNIL) {
+            if (c.lua_type(l, -2) != c.LUA_TTABLE) return fail("select must return a list of points", .{});
+            const n: usize = @intCast(c.lua_rawlen(l, -2));
+            const ids = try gpa.alloc([]const u8, n);
+            var filled: usize = 0;
+            errdefer {
+                for (ids[0..filled]) |id| gpa.free(id);
+                gpa.free(ids);
+            }
+            for (ids, 1..) |*id, i| {
+                _ = c.lua_rawgeti(l, -2, @intCast(i));
+                defer c.lua_settop(l, -2);
+                if (c.lua_type(l, -1) != c.LUA_TTABLE) return fail("select: entry {d} of the points list is not a point", .{i});
+                _ = c.lua_getfield(l, -1, "id");
+                defer c.lua_settop(l, -2);
+                if (c.lua_type(l, -1) != c.LUA_TSTRING) return fail("select: entry {d} of the points list has no id", .{i});
+                var len: usize = 0;
+                const ptr = c.lua_tolstring(l, -1, &len);
+                id.* = try gpa.dupe(u8, ptr[0..len]);
+                filled += 1;
+            }
+            out.points = ids;
+        }
+        if (c.lua_type(l, -1) != c.LUA_TNIL) {
+            if (c.lua_type(l, -1) != c.LUA_TTABLE) return fail("select must return a list of calls", .{});
+            const n: usize = @intCast(c.lua_rawlen(l, -1));
+            const keys = try gpa.alloc(CallKey, n);
+            var filled: usize = 0;
+            errdefer {
+                for (keys[0..filled]) |k| gpa.free(k.command);
+                gpa.free(keys);
+            }
+            for (keys, 1..) |*k, i| {
+                _ = c.lua_rawgeti(l, -1, @intCast(i));
+                defer c.lua_settop(l, -2);
+                if (c.lua_type(l, -1) != c.LUA_TTABLE) return fail("select: entry {d} of the calls list is not a call", .{i});
+                _ = c.lua_getfield(l, -1, "command");
+                if (c.lua_type(l, -1) != c.LUA_TSTRING) {
+                    c.lua_settop(l, -2);
+                    return fail("select: entry {d} of the calls list has no command", .{i});
+                }
+                var len: usize = 0;
+                const ptr = c.lua_tolstring(l, -1, &len);
+                const cmd = try gpa.dupe(u8, ptr[0..len]);
+                c.lua_settop(l, -2);
+                _ = c.lua_getfield(l, -1, "call");
+                var isnum: c_int = 0;
+                const k_num = c.lua_tointegerx(l, -1, &isnum);
+                c.lua_settop(l, -2);
+                if (isnum == 0 or k_num < 1) {
+                    gpa.free(cmd);
+                    return fail("select: entry {d} of the calls list has no call number", .{i});
+                }
+                k.* = .{ .command = cmd, .call = @intCast(k_num) };
+                filled += 1;
+            }
+            out.calls = keys;
+        }
+        return out;
     }
 
     pub fn matchesEffect(self: *Scenario, entries: []const Effect, cmd: []const u8, args: []const u8) !bool {
@@ -542,6 +754,10 @@ fn readKey(s: *Scenario, comptime key: []const u8) !void {
         s.once = try effectList(s, key);
     } else if (comptime std.mem.eql(u8, key, "optional")) {
         s.optional = try effectList(s, key);
+    } else if (comptime std.mem.eql(u8, key, "select")) {
+        try checkType(l, key, c.LUA_TFUNCTION, "a function");
+        c.lua_pushvalue(l, -1);
+        s.select_ref = c.luaL_ref(l, c.LUA_REGISTRYINDEX);
     }
 }
 
@@ -672,4 +888,40 @@ test "fixture paths cannot escape" {
     defer bad.deinit(gpa);
     try testing.expectError(error.Scenario, bad.buildFixture(fx));
     try testing.expect(std.mem.indexOf(u8, err_msg, "outside the fixture") != null);
+}
+
+test "select returns chosen points and calls" {
+    const gpa = testing.allocator;
+    const io = testing.io;
+    var tmp = testing.tmpDir(.{});
+    defer tmp.cleanup();
+    try writeScenario(tmp.dir, io, "s.lua",
+        \\return {
+        \\  select = function(points, calls)
+        \\    return points:first_and_last_per_line():in_file("run.sh"), calls:named("cp")
+        \\  end,
+        \\}
+    );
+    const path = try tmpPath(gpa, io, &tmp, "s.lua");
+    defer gpa.free(path);
+    const s = try load(gpa, io, path);
+    defer s.deinit(gpa);
+    const pts = [_]PointInfo{
+        .{ .id = "1", .file = "/x/run.sh", .line = 1, .funcs = "", .command = "a" },
+        .{ .id = "2", .file = "/x/run.sh", .line = 2, .funcs = "", .command = "b" },
+        .{ .id = "3", .file = "/x/run.sh", .line = 2, .funcs = "", .command = "c" },
+        .{ .id = "4", .file = "/x/run.sh", .line = 2, .funcs = "", .command = "d" },
+        .{ .id = "5", .file = "/x/lib.sh", .line = 1, .funcs = "", .command = "e" },
+    };
+    const calls = [_]CallInfo{
+        .{ .command = "cp", .call = 1, .id = "1", .file = "/x/run.sh", .line = 1 },
+        .{ .command = "mv", .call = 1, .id = "2", .file = "/x/run.sh", .line = 2 },
+    };
+    const sel = try s.select(gpa, &pts, &calls);
+    defer sel.deinit(gpa);
+    try testing.expectEqual(@as(usize, 3), sel.points.?.len);
+    try testing.expect(sel.hasPoint("1") and sel.hasPoint("2") and sel.hasPoint("4"));
+    try testing.expect(!sel.hasPoint("3") and !sel.hasPoint("5"));
+    try testing.expect(sel.hasCall("cp", 1));
+    try testing.expect(!sel.hasCall("mv", 1));
 }

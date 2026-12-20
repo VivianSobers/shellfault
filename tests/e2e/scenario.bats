@@ -145,6 +145,28 @@ LUA
   [[ "$output" == *"PASS     fail  cp#1"* ]]
 }
 
+@test "select runs exactly the trials it returns" {
+  mkscript "t.sh" $'echo 1 >> log\necho 2 >> log; echo 3 >> log; echo 4 >> log\ntouch a\ntouch b'
+  scenario <<'LUA'
+return {
+  select = function(points, calls)
+    local chosen = {}
+    for _, p in ipairs(points:all()) do
+      if p.line == 3 then chosen[#chosen + 1] = p end
+    end
+    return chosen, calls:named("touch")
+  end,
+}
+LUA
+  run sf run -f "$SC/shellfault.lua" --out "${BATS_TEST_TMPDIR}/out" "${BATS_TEST_TMPDIR}/t.sh"
+  [ "$(grep -c ' crash KILL ' <<< "$output")" = "3" ]
+  [[ "$output" != *"crash KILL     end"* ]]
+  [[ "$output" == *"boundaries not chosen by the scenario"* ]]
+  [ "$(grep -c ' fail  ' <<< "$output")" = "2" ]
+  [[ "$output" == *"fail  touch#1"* ]]
+  [[ "$output" == *"fail  touch#2"* ]]
+}
+
 @test "a case recorded with a scenario replays with it" {
   run sf run -f "${CORPUS_DIR}/webhook-once/shellfault.lua" --mode crash --out "${BATS_TEST_TMPDIR}/out" "${CORPUS_DIR}/webhook-once/buggy.sh"
   [ "$status" -eq 1 ]

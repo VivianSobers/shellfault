@@ -11,6 +11,7 @@ const supervise = @import("supervise.zig");
 const case = @import("case.zig");
 const manifest = @import("manifest.zig");
 const workspace = @import("workspace.zig");
+const scenario = @import("scenario.zig");
 
 pub const Out = struct {
     gpa: Allocator,
@@ -72,7 +73,16 @@ pub const Selection = struct {
     skipped: usize,
 };
 
-pub fn selectCrashPoints(gpa: Allocator, b: *const session.Baseline, opts: cli.RunOptions) !Selection {
+pub fn selectCrashPoints(gpa: Allocator, b: *const session.Baseline, opts: cli.RunOptions, chosen_by: scenario.Selected) !Selection {
+    if (chosen_by.points != null) {
+        var list: std.ArrayList(trace.Boundary) = .empty;
+        errdefer list.deinit(gpa);
+        for (b.stable) |bd| {
+            if (chosen_by.hasPoint(bd.id)) try list.append(gpa, bd);
+        }
+        const owned = try list.toOwnedSlice(gpa);
+        return .{ .boundaries = owned, .skipped = b.stable.len - owned.len };
+    }
     const chosen = switch (opts.selection) {
         .default => try points.firstAndLastPerLine(gpa, b.stable),
         .exhaustive => try gpa.dupe(trace.Boundary, b.stable),
@@ -101,7 +111,7 @@ fn skippedReason(sel: cli.Selection) []const u8 {
     };
 }
 
-pub fn planCrash(gpa: Allocator, b: *const session.Baseline, sel: Selection, signal: cli.Signal) ![]Planned {
+pub fn planCrash(gpa: Allocator, b: *const session.Baseline, sel: Selection, signal: cli.Signal, chosen_by: scenario.Selected) ![]Planned {
     var plan: std.ArrayList(Planned) = .empty;
     errdefer plan.deinit(gpa);
     for (sel.boundaries) |bd| {
@@ -110,7 +120,7 @@ pub fn planCrash(gpa: Allocator, b: *const session.Baseline, sel: Selection, sig
             .boundary = bd,
         });
     }
-    if (b.trace.main_end != null) {
+    if (b.trace.main_end != null and chosen_by.hasPoint("end")) {
         try plan.append(gpa, .{
             .fault = .{ .crash = .{ .point = "end", .signal = toTrialSignal(signal) } },
             .boundary = null,
@@ -147,7 +157,39 @@ fn callOrder(calls: []const trace.Call, c: trace.Call) usize {
     return calls.len;
 }
 
-pub fn planFail(gpa: Allocator, b: *const session.Baseline, opts: cli.RunOptions) !FailPlan {
+pub fn pointInfo(bd: trace.Boundary) scenario.PointInfo {
+    return .{ .id = bd.id, .file = bd.source, .line = bd.line, .funcs = bd.funcs, .command = bd.command };
+}
+
+/// Runs the scenario's select() hook over the stable points and the calls that failure trials can fail.
+fn scenarioSelect(gpa: Allocator, b: *const session.Baseline) !scenario.Selected {
+    const sc = b.ctx.scenario orelse return .{};
+    if (sc.select_ref == null) return .{};
+    // The stable points, then the end of the script as a point with id "end" when the script has one.
+    const n_end: usize = @intFromBool(b.trace.main_end != null);
+    const pts = try gpa.alloc(scenario.PointInfo, b.stable.len + n_end);
+    defer gpa.free(pts);
+    for (b.stable, pts[0..b.stable.len]) |bd, *p| p.* = pointInfo(bd);
+    if (n_end == 1) pts[b.stable.len] = .{ .id = "end", .file = "", .line = 0, .funcs = "", .command = "" };
+
+    var stable_map = std.StringHashMap(trace.Boundary).init(gpa);
+    defer stable_map.deinit();
+    for (b.stable) |bd| try stable_map.put(bd.id, bd);
+    var computed: usize = 0;
+    const groups = try points.groupCalls(gpa, b.trace.calls, &computed);
+    defer points.freeGroups(gpa, groups);
+    var calls: std.ArrayList(scenario.CallInfo) = .empty;
+    defer calls.deinit(gpa);
+    for (groups) |g| {
+        for (g.calls, 1..) |c, k| {
+            const bd = stable_map.get(c.id) orelse continue;
+            try calls.append(gpa, .{ .command = g.name, .call = @intCast(k), .id = c.id, .file = bd.source, .line = bd.line });
+        }
+    }
+    return sc.select(gpa, pts, calls.items);
+}
+
+pub fn planFail(gpa: Allocator, b: *const session.Baseline, opts: cli.RunOptions, chosen_by: scenario.Selected) !FailPlan {
     var computed: usize = 0;
     const groups = try points.groupCalls(gpa, b.trace.calls, &computed);
     errdefer points.freeGroups(gpa, groups);
@@ -172,7 +214,11 @@ pub fn planFail(gpa: Allocator, b: *const session.Baseline, opts: cli.RunOptions
 
     var chosen: std.ArrayList(Candidate) = .empty;
     defer chosen.deinit(gpa);
-    switch (opts.selection) {
+    if (chosen_by.calls != null) {
+        for (cands.items) |cnd| {
+            if (chosen_by.hasCall(groups[cnd.group].name, cnd.call)) try chosen.append(gpa, cnd);
+        }
+    } else switch (opts.selection) {
         .exhaustive => try chosen.appendSlice(gpa, cands.items),
         .default => {
             // First and last call of each command on each source line.
@@ -636,12 +682,14 @@ pub fn run(gpa: Allocator, io: std.Io, opts: cli.RunOptions, b: *session.Baselin
     try initCaseContext(gpa, io, b, &cc);
     defer cc.deinit(gpa);
     const trial_opts: trial.Options = .{};
+    const chosen_by = try scenarioSelect(gpa, b);
+    defer chosen_by.deinit(gpa);
 
     var number: usize = 0;
     if (opts.mode == .crash or opts.mode == .both) {
-        const sel = try selectCrashPoints(gpa, b, opts);
+        const sel = try selectCrashPoints(gpa, b, opts, chosen_by);
         defer gpa.free(sel.boundaries);
-        const plan = try planCrash(gpa, b, sel, opts.signal);
+        const plan = try planCrash(gpa, b, sel, opts.signal, chosen_by);
         defer gpa.free(plan);
 
         rec.rowsHere("crash");
@@ -665,15 +713,15 @@ pub fn run(gpa: Allocator, io: std.Io, opts: cli.RunOptions, b: *session.Baselin
         const counts = try formatCounts(gpa, crash_summary);
         defer gpa.free(counts);
         rec.line("crash: {s}\n", .{counts});
-        if (sel.skipped > 0 or opts.selection != .exhaustive) {
-            rec.line("skipped: {d} {s} {s}, {d} ambiguous\n", .{ sel.skipped, plural(sel.skipped, "boundary", "boundaries"), skippedReason(opts.selection), b.ambiguous });
+        if (sel.skipped > 0 or opts.selection != .exhaustive or chosen_by.points != null) {
+            rec.line("skipped: {d} {s} {s}, {d} ambiguous\n", .{ sel.skipped, plural(sel.skipped, "boundary", "boundaries"), if (chosen_by.points != null) "not chosen by the scenario" else skippedReason(opts.selection), b.ambiguous });
         } else {
             rec.line("skipped: {d} ambiguous\n", .{b.ambiguous});
         }
     }
 
     if (opts.mode == .fail or opts.mode == .both) {
-        const fp = try planFail(gpa, b, opts);
+        const fp = try planFail(gpa, b, opts, chosen_by);
         defer fp.deinit(gpa);
 
         rec.rowsHere("fail");
@@ -699,8 +747,8 @@ pub fn run(gpa: Allocator, io: std.Io, opts: cli.RunOptions, b: *session.Baselin
         const counts = try formatCounts(gpa, fail_summary);
         defer gpa.free(counts);
         rec.line("fail ({s}): {s}\n", .{ @tagName(opts.fail_kind), counts });
-        if (fp.skipped > 0 or opts.selection != .exhaustive) {
-            rec.line("skipped: {d} {s} {s}, {d} ambiguous\n", .{ fp.skipped, plural(fp.skipped, "call", "calls"), skippedCallReason(opts.selection), fp.ambiguous });
+        if (fp.skipped > 0 or opts.selection != .exhaustive or chosen_by.calls != null) {
+            rec.line("skipped: {d} {s} {s}, {d} ambiguous\n", .{ fp.skipped, plural(fp.skipped, "call", "calls"), if (chosen_by.calls != null) "not chosen by the scenario" else skippedCallReason(opts.selection), fp.ambiguous });
         } else {
             rec.line("skipped: {d} ambiguous calls\n", .{fp.ambiguous});
         }
