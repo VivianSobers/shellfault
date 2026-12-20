@@ -7,6 +7,11 @@ const c = @import("c");
 const manifest = @import("manifest.zig");
 const case = @import("case.zig");
 
+pub const Probe = struct {
+    name: []const u8,
+    command: []const u8,
+};
+
 pub const Normalizer = struct {
     glob: []const u8,
     ref: c_int,
@@ -21,7 +26,7 @@ pub const Fixture = union(enum) {
 };
 
 pub const allowed_keys = [_][:0]const u8{
-    "script", "args", "fixture", "ignore", "normalize",
+    "script", "args", "fixture", "ignore", "normalize", "probes",
 };
 
 pub var err_msg: []const u8 = "";
@@ -241,6 +246,7 @@ pub const Scenario = struct {
     fixture: Fixture = .none,
     ignore: []const []const u8 = &.{},
     normalize: []const Normalizer = &.{},
+    probes: []const Probe = &.{},
 
     pub fn deinit(self: *Scenario, gpa: Allocator) void {
         c.lua_close(self.l);
@@ -417,6 +423,23 @@ fn readKey(s: *Scenario, comptime key: []const u8) !void {
             try list.append(a, .{ .glob = glob, .ref = ref });
         }
         s.normalize = try list.toOwnedSlice(a);
+    } else if (comptime std.mem.eql(u8, key, "probes")) {
+        try checkType(l, key, c.LUA_TTABLE, "a table of name = command");
+        var list: std.ArrayList(Probe) = .empty;
+        c.lua_pushnil(l);
+        while (c.lua_next(l, -2) != 0) {
+            if (c.lua_type(l, -2) != c.LUA_TSTRING or c.lua_type(l, -1) != c.LUA_TSTRING) {
+                return fail("probes entries must be name = \"command\"", .{});
+            }
+            try list.append(a, .{ .name = try s.str(-2), .command = try s.str(-1) });
+            c.lua_settop(l, -2);
+        }
+        std.sort.pdq(Probe, list.items, {}, struct {
+            fn lt(_: void, x: Probe, y: Probe) bool {
+                return std.mem.lessThan(u8, x.name, y.name);
+            }
+        }.lt);
+        s.probes = try list.toOwnedSlice(a);
     }
 }
 
@@ -473,6 +496,7 @@ test "scenario values are read" {
         \\  args = { "--prefix", "$HOME/.local" },
         \\  ignore = { "*.pid", extra[1] },
         \\  normalize = { ["etc/app.conf"] = function(t) return (t:gsub("generated=[^\n]*", "generated=X")) end },
+        \\  probes = { db = "cat db.txt" },
         \\}
     );
     const p = try tmpPath(gpa, io, &tmp, "s.lua");
@@ -482,6 +506,7 @@ test "scenario values are read" {
     try testing.expect(std.mem.endsWith(u8, s.script.?, "/install.sh"));
     try testing.expectEqual(@as(usize, 2), s.args.?.len);
     try testing.expectEqualStrings("var/log/*", s.ignore[1]);
+    try testing.expectEqualStrings("db", s.probes[0].name);
     const n = (try s.normalizeText(gpa, "etc/app.conf", "a\ngenerated=123\n")).?;
     defer gpa.free(n);
     try testing.expectEqualStrings("a\ngenerated=X\n", n);

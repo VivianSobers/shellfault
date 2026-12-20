@@ -79,6 +79,11 @@ fn entryLessThan(_: void, a: Entry, b: Entry) bool {
     return stringLessThan(a.path, b.path);
 }
 
+/// Restores the path order `diff` relies on, after entries were added.
+pub fn sortEntries(m: *Manifest) void {
+    std.sort.pdq(Entry, m.entries, {}, entryLessThan);
+}
+
 pub fn isIgnored(ignores: []const []const u8, rel_path: []const u8) bool {
     for (ignores) |pat| {
         if (matchGlob(pat, rel_path)) return true;

@@ -29,7 +29,7 @@ pub const Context = struct {
     /// Workspace of the first reference run, kept for diffs against recovered files.
     ref_ws: []const u8,
     timeout_s: u32,
-    /// How end states are captured: ignore rules, the scenario's normalizers.
+    /// How end states are captured: ignore rules, the scenario's normalizers and probes.
     state: state.Settings,
     scenario: ?*scenario_mod.Scenario = null,
 
@@ -400,7 +400,7 @@ fn referenceRun(
         .run_id = run_id,
     });
     if (!res.timed_out and res.exit == .code and res.exit.code == 0) {
-        out_manifest.* = try state.capture(gpa, io, ctx.state, run.ws, extra_tokens);
+        out_manifest.* = try state.capture(gpa, io, ctx.state, run.ws, extra_tokens, &env, run.ctl);
     }
     return res;
 }

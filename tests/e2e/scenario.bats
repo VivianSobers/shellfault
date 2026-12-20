@@ -95,3 +95,13 @@ LUA
   [ "$status" -eq 2 ]
   [[ "$output" == *"bad stamp"* ]]
 }
+
+@test "probe output is part of the state" {
+  # The counter lives outside the workspace's files that are compared; only the probe sees it.
+  mkscript "t.sh" 'n=$(cat .count 2>/dev/null || echo 0); echo $((n + 1)) > .count; echo ok > state'
+  printf 'return { ignore = { ".count" }, probes = { count = "cat .count" } }\n' | scenario
+  run sf run -f "$SC/shellfault.lua" --out "${BATS_TEST_TMPDIR}/out" "${BATS_TEST_TMPDIR}/t.sh"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"RERUN: second run changed the workspace"* ]]
+  [[ "$output" == *"probe:count"* ]]
+}

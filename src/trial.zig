@@ -165,9 +165,12 @@ fn runPhase(
     });
 }
 
-/// The end state of the trial workspace, captured the way the reference runs were.
-fn buildManifest(gpa: Allocator, io: std.Io, ref: Reference, ws: []const u8) !manifest.Manifest {
-    return state.capture(gpa, io, ref.ctx.state, ws, &.{});
+/// The end state of the trial workspace, captured the way the reference runs were. Probes run with the
+/// environment of a run whose control directory is `ctl`.
+fn buildManifest(gpa: Allocator, io: std.Io, ref: Reference, ws: []const u8, ctl: []const u8, opts: Options) !manifest.Manifest {
+    var env = try phaseEnv(gpa, io, ref, ws, ctl, "recovery", null, opts);
+    defer env.deinit();
+    return state.capture(gpa, io, ref.ctx.state, ws, &.{}, &env, ctl);
 }
 
 /// Runs the trial named `name` (its directory under session/runs) with `fault` armed.
@@ -227,7 +230,7 @@ pub fn run(gpa: Allocator, io: std.Io, ref: Reference, name: []const u8, fault: 
     var faulted_changes: ?[]manifest.Change = null;
     errdefer if (faulted_changes) |c| manifest.freeChanges(gpa, c);
     if (fault == .fail and !faulted.timed_out) {
-        const fm = try buildManifest(gpa, io, ref, created.ws);
+        const fm = try buildManifest(gpa, io, ref, created.ws, created.ctl, opts);
         defer fm.deinit(gpa);
         faulted_changes = try manifest.diff(gpa, ref.manifest, fm);
     }
@@ -239,7 +242,7 @@ pub fn run(gpa: Allocator, io: std.Io, ref: Reference, name: []const u8, fault: 
         recovery = try runPhase(gpa, io, ref, created.ws, recovery_ctl, recovery_run_id, "recovery", null, opts);
     }
 
-    const recovered = try buildManifest(gpa, io, ref, created.ws);
+    const recovered = try buildManifest(gpa, io, ref, created.ws, recovery_ctl, opts);
     errdefer recovered.deinit(gpa);
     const recovered_changes = try manifest.diff(gpa, ref.manifest, recovered);
     errdefer manifest.freeChanges(gpa, recovered_changes);
