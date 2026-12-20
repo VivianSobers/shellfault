@@ -45,6 +45,7 @@ pub const Contain = enum {
     none,
     unshare,
     container,
+    sandbox,
 };
 
 pub const FailKind = enum {

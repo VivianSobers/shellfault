@@ -1,6 +1,6 @@
 #!/usr/bin/env bats
 
-# Containment backends: none, unshare (Linux) and container (Docker or Podman).
+# Containment backends: none, unshare (Linux), container (Docker or Podman) and sandbox (macOS).
 
 setup() {
   load '../helpers.bash'
@@ -17,8 +17,8 @@ setup() {
 
 @test "a backend this platform lacks falls back to none with a warning" {
   mkscript "t.sh" "echo hi > out"
-  [ "$(uname -s)" = Darwin ] || skip "every backend is available on Linux"
-  local other=unshare
+  local other=sandbox
+  [ "$(uname -s)" = Darwin ] && other=unshare
   run sf run --contain "$other" --out "${BATS_TEST_TMPDIR}/out" "${BATS_TEST_TMPDIR}/t.sh"
   [ "$status" -eq 0 ]
   [[ "$output" == *"warning: containment $other is not available"*"running without containment"* ]]
@@ -47,6 +47,20 @@ echo escaped > \"$target\""
   [[ "$output" == *"ESCAPED: the reference run wrote outside the workspace"* ]]
   [[ "$output" == *"wrote $target"* ]]
   [ ! -e "$target" ]
+  local net=("${BATS_TEST_TMPDIR}"/out/session-*/runs/ref1/ws/net)
+  [ "$(cat "${net[0]}")" = down ]
+}
+
+@test "under sandbox writes outside the run fail and the network is closed" {
+  [ "$(uname -s)" = Darwin ] || skip "sandbox is macOS only"
+  local target="${BATS_TEST_TMPDIR}/outside"
+  mkscript "t.sh" "if echo x > \"$target\" 2>/dev/null; then echo wrote > res; else echo denied > res; fi
+if curl -sS -m 5 https://example.com >/dev/null 2>&1; then echo up > net; else echo down > net; fi"
+  run sf run --mode crash --contain sandbox --allow curl --out "${BATS_TEST_TMPDIR}/out" "${BATS_TEST_TMPDIR}/t.sh"
+  [[ "$output" == *"contain: sandbox"* ]]
+  [ ! -e "$target" ]
+  local res=("${BATS_TEST_TMPDIR}"/out/session-*/runs/ref1/ws/res)
+  [ "$(cat "${res[0]}")" = denied ]
   local net=("${BATS_TEST_TMPDIR}"/out/session-*/runs/ref1/ws/net)
   [ "$(cat "${net[0]}")" = down ]
 }

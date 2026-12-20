@@ -7,8 +7,8 @@ setup() {
 # The backends this machine can run: none, plus the platform default when its startup check passes.
 available_backends() {
   echo none
-  [ "$(uname -s)" = Darwin ] && return 0
   local default=unshare
+  [ "$(uname -s)" = Darwin ] && default=sandbox
   mkscript "probe.sh" "true"
   if sf points --contain "$default" --out "${BATS_TEST_TMPDIR}/probe-out" "${BATS_TEST_TMPDIR}/probe.sh" 2>&1 | grep -q "not available"; then
     return 0

@@ -390,7 +390,7 @@ pub fn superviseContained(
     escapes_out: ?*std.ArrayList(contain.Escape),
 ) !supervise.Result {
     var s = spec;
-    const argv = try contain.wrapArgv(gpa, ctx.contain, spec.argv, ctx.session_dir, ctx.abs_script, ws, spec.env, spec.run_id);
+    const argv = try contain.wrapArgv(gpa, io, ctx.contain, spec.argv, root, ctx.session_dir, ctx.abs_script, ws, spec.env, spec.run_id);
     defer contain.freeArgv(gpa, argv);
     s.argv = argv;
     var prepared: ?contain.Prepared = null;
@@ -604,6 +604,7 @@ pub fn baseline(gpa: Allocator, io: std.Io, opts: cli.RunOptions, sc: ?*scenario
             .none => .none,
             .unshare => .unshare,
             .container => .container,
+            .sandbox => .sandbox,
         } else null,
         .image = opts.image,
         .unsafe = opts.unsafe,

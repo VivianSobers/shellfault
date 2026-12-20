@@ -2,7 +2,7 @@
 //! from the machine. `none` relies on the workspace and the stubs alone. `unshare` (Linux) runs each run in
 //! new user, mount and network namespaces with the top-level directories mounted as overlays, so writes
 //! outside the workspace land in an upper directory that shellfault lists. `container` runs it in a Docker
-//! or Podman container.
+//! or Podman container. `sandbox` (macOS) runs it under sandbox-exec, which refuses such writes.
 const std = @import("std");
 const builtin = @import("builtin");
 const Allocator = std.mem.Allocator;
@@ -12,11 +12,13 @@ pub const Backend = enum {
     none,
     unshare,
     container,
+    sandbox,
 };
 
 pub fn defaultBackend(os: std.Target.Os.Tag) Backend {
     return switch (os) {
         .linux => .unshare,
+        .macos => .sandbox,
         else => .none,
     };
 }
@@ -36,6 +38,7 @@ pub fn decide(requested: ?Backend, os: std.Target.Os.Tag, check_ok: bool, is_roo
     const supported = switch (want) {
         .none => true,
         .unshare => os == .linux,
+        .sandbox => os == .macos,
         .container => os == .linux or os == .macos,
     };
     const ok = want == .none or (supported and check_ok);
@@ -96,6 +99,7 @@ pub const Plan = struct {
                 return try std.fmt.allocPrint(gpa, "contain: unshare (not covered: {s})\n", .{if (list.items.len > 0) list.items else "none"});
             },
             .container => return try std.fmt.allocPrint(gpa, "contain: container ({s}, image {s})\n", .{ std.fs.path.basename(self.engine), self.image }),
+            .sandbox => return try std.fmt.allocPrint(gpa, "contain: sandbox\n", .{}),
         }
     }
 };
@@ -278,7 +282,7 @@ pub fn unlockWorkDirs(gpa: Allocator, io: std.Io, root: []const u8) void {
 }
 
 /// What shellfault itself keeps in a run's directory, next to the workspace.
-const run_files = [_][]const u8{ "ws", "ctl", "ctl-recovery", "contain" };
+const run_files = [_][]const u8{ "ws", "ctl", "ctl-recovery", "contain", "sandbox.sb" };
 
 /// Lists what the runs under `root` wrote or removed outside the workspace: every entry in the overlay
 /// upper directories, except directories that only hold other entries.
@@ -457,6 +461,10 @@ pub fn setup(gpa: Allocator, io: std.Io, session_dir: []const u8, req: Request) 
             check_ok = checkUnshare(gpa, io, session_dir, &plan) catch false;
             if (!check_ok) warning = "cannot create user and mount namespaces (on Ubuntu, AppArmor may restrict unprivileged user namespaces)";
         },
+        .sandbox => {
+            check_ok = builtin.os.tag == .macos and runQuiet(gpa, io, &.{ "/usr/bin/sandbox-exec", "-p", "(version 1)(allow default)", "/usr/bin/true" });
+            if (!check_ok) warning = "sandbox-exec is not available";
+        },
         .container => {
             const image = req.image orelse return error.MissingImage;
             const engine = (try findOnPath(gpa, "docker")) orelse (try findOnPath(gpa, "podman"));
@@ -488,12 +496,33 @@ fn isTestRoot() bool {
     return std.mem.eql(u8, v, "1");
 }
 
-/// The command line for a run under the plan's backend. `run_name` names its container. The caller frees
-/// the result with freeArgv.
+/// The sandbox-exec profile for a run whose files are all under `root`: writes only there and to the
+/// terminal and null devices, no network.
+pub fn sandboxProfile(gpa: Allocator, root: []const u8) ![]u8 {
+    var escaped: std.ArrayList(u8) = .empty;
+    defer escaped.deinit(gpa);
+    for (root) |c| {
+        if (c == '"' or c == '\\') try escaped.append(gpa, '\\');
+        try escaped.append(gpa, c);
+    }
+    return std.fmt.allocPrint(gpa,
+        \\(version 1)
+        \\(allow default)
+        \\(deny file-write*)
+        \\(allow file-write* (subpath "{s}") (literal "/dev/null") (literal "/dev/tty") (literal "/dev/dtracehelper") (regex #"^/dev/fd/"))
+        \\(deny network*)
+        \\
+    , .{escaped.items});
+}
+
+/// The command line for a run under the plan's backend. `root` holds the run's files; `run_name` names
+/// its container. The caller frees the result with freeArgv.
 pub fn wrapArgv(
     gpa: Allocator,
+    io: std.Io,
     plan: Plan,
     argv: []const []const u8,
+    root: []const u8,
     session_dir: []const u8,
     script: []const u8,
     ws: []const u8,
@@ -507,6 +536,24 @@ pub fn wrapArgv(
     }
     switch (plan.backend) {
         .none, .unshare => {
+            for (argv) |a| try out.append(gpa, try gpa.dupe(u8, a));
+        },
+        .sandbox => {
+            const real = blk: {
+                var buf: [std.Io.Dir.max_path_bytes]u8 = undefined;
+                var d = try std.Io.Dir.cwd().openDir(io, root, .{});
+                defer d.close(io);
+                const n = try d.realPath(io, &buf);
+                break :blk try gpa.dupe(u8, buf[0..n]);
+            };
+            defer gpa.free(real);
+            const profile = try sandboxProfile(gpa, real);
+            defer gpa.free(profile);
+            const profile_path = try std.fs.path.join(gpa, &.{ root, "sandbox.sb" });
+            try std.Io.Dir.cwd().writeFile(io, .{ .sub_path = profile_path, .data = profile });
+            try out.append(gpa, try gpa.dupe(u8, "/usr/bin/sandbox-exec"));
+            try out.append(gpa, try gpa.dupe(u8, "-f"));
+            try out.append(gpa, profile_path);
             for (argv) |a| try out.append(gpa, try gpa.dupe(u8, a));
         },
         .container => {
@@ -598,13 +645,14 @@ const testing = std.testing;
 test "backend decision table" {
     // Platform defaults.
     try testing.expectEqual(Backend.unshare, decide(null, .linux, true, false, false).backend);
-    try testing.expectEqual(Backend.none, decide(null, .macos, true, false, false).backend);
+    try testing.expectEqual(Backend.sandbox, decide(null, .macos, true, false, false).backend);
     try testing.expectEqual(Backend.none, decide(null, .freebsd, true, false, false).backend);
     // A failed check falls back to none with a warning.
     const d = decide(.unshare, .linux, false, false, false);
     try testing.expectEqual(Backend.none, d.backend);
     try testing.expect(d.fell_back);
     // A backend for another platform falls back too.
+    try testing.expect(decide(.sandbox, .linux, true, false, false).fell_back);
     try testing.expect(decide(.unshare, .macos, true, false, false).fell_back);
     // none is never a fallback.
     try testing.expect(!decide(.none, .linux, false, false, false).fell_back);
@@ -620,6 +668,19 @@ test "top-level directory of a path" {
     try testing.expectEqualStrings("/home", topLevel("/home/a/b"));
     try testing.expectEqualStrings("/tmp", topLevel("/tmp"));
     try testing.expectEqualStrings("/", topLevel("/"));
+}
+
+test "sandbox profile denies writes outside the run and the network" {
+    const text = try sandboxProfile(testing.allocator, "/private/tmp/s \"x\"/runs/t");
+    defer testing.allocator.free(text);
+    try testing.expectEqualStrings(
+        \\(version 1)
+        \\(allow default)
+        \\(deny file-write*)
+        \\(allow file-write* (subpath "/private/tmp/s \"x\"/runs/t") (literal "/dev/null") (literal "/dev/tty") (literal "/dev/dtracehelper") (regex #"^/dev/fd/"))
+        \\(deny network*)
+        \\
+    , text);
 }
 
 test "container noise is left out of escapes" {
