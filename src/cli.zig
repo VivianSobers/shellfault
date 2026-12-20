@@ -45,6 +45,7 @@ pub const RunOptions = struct {
 pub const Format = enum {
     text,
     tap,
+    junit,
 };
 
 pub const ReportOptions = struct {

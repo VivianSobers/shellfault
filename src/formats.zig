@@ -1,4 +1,4 @@
-//! Machine-readable reports (TAP), built from a finished session's records: session.tsv,
+//! Machine-readable reports (TAP, JUnit XML), built from a finished session's records: session.tsv,
 //! trials.tsv and the cases directory. `run --format` prints one at the end of a session, and
 //! `report --format` prints one for any recorded session.
 const std = @import("std");
@@ -9,6 +9,7 @@ const verdict = @import("verdict.zig");
 pub const Format = enum {
     text,
     tap,
+    junit,
 };
 
 pub const Trial = struct {
@@ -155,7 +156,7 @@ fn inconclusive(v: verdict.Verdict) bool {
     return v == .DIVERGED or v == .TIMEOUT;
 }
 
-/// "crash KILL 4 install.sh:7 cp a b", the name of a trial in TAP.
+/// "crash KILL 4 install.sh:7 cp a b", the name of a trial in TAP and JUnit.
 fn trialName(gpa: Allocator, t: Trial) ![]u8 {
     if (t.location.len == 0) return std.fmt.allocPrint(gpa, "{s} {s} {s}", .{ t.mode, t.what, t.point });
     return std.fmt.allocPrint(gpa, "{s} {s} {s} {s} {s}", .{ t.mode, t.what, t.point, t.location, t.command });
@@ -246,10 +247,92 @@ pub fn tap(gpa: Allocator, s: Session) ![]u8 {
     return out.toOwnedSlice(gpa);
 }
 
+fn xmlText(gpa: Allocator, out: *std.ArrayList(u8), text: []const u8) !void {
+    for (text) |c| {
+        switch (c) {
+            '&' => try out.appendSlice(gpa, "&amp;"),
+            '<' => try out.appendSlice(gpa, "&lt;"),
+            '>' => try out.appendSlice(gpa, "&gt;"),
+            '"' => try out.appendSlice(gpa, "&quot;"),
+            '\'' => try out.appendSlice(gpa, "&apos;"),
+            // Control characters other than tab and newline are not allowed in XML 1.0.
+            0...8, 11, 12, 14...31 => try out.append(gpa, '?'),
+            else => try out.append(gpa, c),
+        }
+    }
+}
+
+/// JUnit XML as CI systems read it: one testsuite per session, one testcase per check and trial.
+pub fn junit(gpa: Allocator, s: Session) ![]u8 {
+    var out: std.ArrayList(u8) = .empty;
+    errdefer out.deinit(gpa);
+    var failures: usize = @intFromBool(s.rerun != null) + @intFromBool(s.reference_escapes.len > 0);
+    var skipped: usize = 0;
+    for (s.trials) |t| {
+        if (t.verdict.isFinding()) failures += 1;
+        if (inconclusive(t.verdict)) skipped += 1;
+    }
+    const tests = s.trials.len + 2;
+    try out.appendSlice(gpa, "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n");
+    try out.print(gpa, "<testsuites name=\"shellfault\" tests=\"{d}\" failures=\"{d}\" errors=\"0\" skipped=\"{d}\">\n", .{ tests, failures, skipped });
+    try out.appendSlice(gpa, "  <testsuite name=\"");
+    try xmlText(gpa, &out, s.script);
+    try out.print(gpa, "\" tests=\"{d}\" failures=\"{d}\" errors=\"0\" skipped=\"{d}\">\n", .{ tests, failures, skipped });
+
+    try out.appendSlice(gpa, "    <testcase classname=\"shellfault.baseline\" name=\"rerun over a finished state\"");
+    if (s.rerun) |r| {
+        try out.appendSlice(gpa, ">\n      <failure type=\"RERUN\" message=\"");
+        try xmlText(gpa, &out, r);
+        try out.appendSlice(gpa, "\">");
+        for (s.rerun_detail) |d| {
+            try xmlText(gpa, &out, d);
+            try out.append(gpa, '\n');
+        }
+        try out.appendSlice(gpa, "</failure>\n    </testcase>\n");
+    } else try out.appendSlice(gpa, "/>\n");
+
+    try out.appendSlice(gpa, "    <testcase classname=\"shellfault.baseline\" name=\"reference run stays in its workspace\"");
+    if (s.reference_escapes.len > 0) {
+        try out.appendSlice(gpa, ">\n      <failure type=\"ESCAPED\" message=\"the reference run wrote outside the workspace\">");
+        for (s.reference_escapes) |e| {
+            try xmlText(gpa, &out, e);
+            try out.append(gpa, '\n');
+        }
+        try out.appendSlice(gpa, "</failure>\n    </testcase>\n");
+    } else try out.appendSlice(gpa, "/>\n");
+
+    for (s.trials) |t| {
+        const name = try trialName(gpa, t);
+        defer gpa.free(name);
+        try out.print(gpa, "    <testcase classname=\"shellfault.{s}\" name=\"", .{t.mode});
+        try out.print(gpa, "{d:0>4} ", .{t.number});
+        try xmlText(gpa, &out, name);
+        try out.append(gpa, '"');
+        if (t.verdict.isFinding()) {
+            try out.print(gpa, ">\n      <failure type=\"{s}\" message=\"{s}\">", .{ @tagName(t.verdict), @tagName(t.verdict) });
+            if (t.case_dir) |c| {
+                try out.appendSlice(gpa, "case: ");
+                try xmlText(gpa, &out, c);
+                try out.append(gpa, '\n');
+            }
+            for (t.escapes) |e| {
+                try xmlText(gpa, &out, e);
+                try out.append(gpa, '\n');
+            }
+            try out.appendSlice(gpa, "</failure>\n    </testcase>\n");
+        } else if (inconclusive(t.verdict)) {
+            try out.print(gpa, ">\n      <skipped message=\"inconclusive: {s}\"/>\n    </testcase>\n", .{@tagName(t.verdict)});
+        } else try out.appendSlice(gpa, "/>\n");
+    }
+    try out.appendSlice(gpa, "  </testsuite>\n</testsuites>\n");
+    return out.toOwnedSlice(gpa);
+}
+
 pub fn render(gpa: Allocator, format: Format, s: Session) ![]u8 {
     return switch (format) {
         .text => unreachable,
         .tap => tap(gpa, s),
+        .junit => junit(gpa, s),
     };
 }
 
@@ -300,4 +383,15 @@ test "tap report" {
         \\  ...
         \\
     , text);
+}
+
+test "junit report escapes markup" {
+    const gpa = testing.allocator;
+    var s = try sample(gpa);
+    defer s.deinit();
+    const text = try junit(gpa, s);
+    defer gpa.free(text);
+    try testing.expect(std.mem.indexOf(u8, text, "tests=\"5\" failures=\"2\"") != null);
+    try testing.expect(std.mem.indexOf(u8, text, "echo &quot;x&quot; &gt;&gt; a/&lt;conf&gt;") != null);
+    try testing.expect(std.mem.indexOf(u8, text, "<failure type=\"ESCAPED\"") != null);
 }

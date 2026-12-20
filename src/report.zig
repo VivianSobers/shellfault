@@ -83,13 +83,14 @@ pub fn run(gpa: Allocator, io: std.Io, dir: []const u8, format: cli.Format) !u8 
     return if (findings > 0) 1 else 0;
 }
 
-/// Prints a session as TAP and returns its exit status.
+/// Prints a session as TAP or JUnit and returns its exit status.
 pub fn printFormatted(gpa: Allocator, io: std.Io, session_dir: []const u8, format: cli.Format) !u8 {
     var s = formats.load(gpa, io, session_dir) catch return failWith("cannot read the session in {s}", .{session_dir});
     defer s.deinit();
     const f: formats.Format = switch (format) {
         .text => .text,
         .tap => .tap,
+        .junit => .junit,
     };
     const text = try formats.render(gpa, f, s);
     defer gpa.free(text);

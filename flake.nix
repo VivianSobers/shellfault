@@ -90,6 +90,8 @@
               pkgs.bats
               pkgs.shellcheck
               pkgs.jq
+              # xmllint, for the JUnit report test
+              pkgs.libxml2.bin
               bashMatrix.bashes
             ];
             SF_TEST_BASHES = bashMatrix.sfTestBashes;
