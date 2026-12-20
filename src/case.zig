@@ -41,8 +41,9 @@ pub const Record = struct {
     scenario: ?[]const u8 = null,
     /// Commands from the stub list that ran for real (--allow).
     allow: []const []const u8 = &.{},
-    /// The containment backend the trial ran under.
+    /// The containment backend the trial ran under, and the container image.
     contain: []const u8 = "none",
+    image: ?[]const u8 = null,
     number: usize,
     mode: []const u8,
     verdict: []const u8,

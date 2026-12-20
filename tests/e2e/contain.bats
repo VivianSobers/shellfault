@@ -1,6 +1,6 @@
 #!/usr/bin/env bats
 
-# Containment backends: none and unshare (Linux).
+# Containment backends: none, unshare (Linux) and container (Docker or Podman).
 
 setup() {
   load '../helpers.bash'
@@ -25,6 +25,13 @@ setup() {
   [[ "$output" == *"findings: 0"* ]]
 }
 
+@test "the container backend needs an image" {
+  mkscript "t.sh" "echo hi > out"
+  run sf run --contain container --out "${BATS_TEST_TMPDIR}/out" "${BATS_TEST_TMPDIR}/t.sh"
+  [ "$status" -eq 2 ]
+  [[ "$output" == *"needs --image"* ]]
+}
+
 @test "under unshare the script has no network and its writes outside the workspace stay off the machine" {
   [ "$(uname -s)" = Linux ] || skip "unshare is Linux only"
   local target="$HOME/sf-escape-$$"
@@ -42,4 +49,23 @@ echo escaped > \"$target\""
   [ ! -e "$target" ]
   local net=("${BATS_TEST_TMPDIR}"/out/session-*/runs/ref1/ws/net)
   [ "$(cat "${net[0]}")" = down ]
+}
+
+@test "the container backend runs trials in a container and lists its writes outside the workspace" {
+  local engine=""
+  if command -v docker >/dev/null && docker info >/dev/null 2>&1; then
+    engine=docker
+  elif command -v podman >/dev/null && podman info >/dev/null 2>&1; then
+    engine=podman
+  fi
+  [ -n "$engine" ] || skip "no working docker or podman"
+  "$engine" pull -q debian:stable-slim >/dev/null 2>&1 || skip "cannot pull debian:stable-slim"
+  mkscript "t.sh" $'echo one >> log\necho two >> log\necho scratch > /tmp/sf-container-scratch'
+  run sf run --mode crash --contain container --image debian:stable-slim --out "${BATS_TEST_TMPDIR}/out" "${BATS_TEST_TMPDIR}/t.sh"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"contain: container"* ]]
+  [[ "$output" == *"wrote /tmp/sf-container-scratch"* ]]
+  [[ "$output" == *"DRIFT    crash KILL"*"echo two >> log"* ]]
+  # Every container was removed.
+  [ -z "$("$engine" ps -aq --filter name=sf-session)" ]
 }

@@ -203,6 +203,10 @@ fn reportSetupError(gpa: std.mem.Allocator, io: std.Io, err: anyerror, opts: cli
         std.Io.File.stderr().writeStreamingAll(io, "shellfault: refusing to run as root without containment; pass --unsafe to run anyway\n") catch {};
         return;
     }
+    if (err == error.MissingImage) {
+        std.Io.File.stderr().writeStreamingAll(io, "shellfault: --contain container needs --image\n") catch {};
+        return;
+    }
     if (err == error.Scenario) {
         const msg = std.fmt.allocPrint(gpa, "shellfault: scenario: {s}\n", .{scenario.err_msg}) catch return;
         defer gpa.free(msg);

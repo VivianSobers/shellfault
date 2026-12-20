@@ -655,6 +655,7 @@ pub fn writeCase(
         .scenario_sha256 = if (b.ctx.scenario) |sc| &sc.sha256 else null,
         .allow = opts.allow,
         .contain = @tagName(b.ctx.contain.backend),
+        .image = if (b.ctx.contain.backend == .container) b.ctx.contain.image else null,
         .seed = 1,
         .sample_seed = if (opts.selection == .sample) opts.seed else null,
         .timeout_s = b.ctx.timeout_s,

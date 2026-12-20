@@ -164,7 +164,7 @@ pub fn run(gpa: Allocator, io: std.Io, opts: Options) !Result {
 
     // The same containment backend, and the paths the reference run wrote outside its workspace.
     const backend = std.meta.stringToEnum(contain.Backend, rec.contain) orelse return fail("bad containment backend in case.json", .{}, error.BadCase);
-    const cs = contain.setup(gpa, io, abs_replay, .{ .backend = backend, .unsafe = true }) catch return fail("cannot set up containment {s}", .{rec.contain}, error.BadCase);
+    const cs = contain.setup(gpa, io, abs_replay, .{ .backend = backend, .image = rec.image, .unsafe = true }) catch return fail("cannot set up containment {s}", .{rec.contain}, error.BadCase);
     if (cs.decision.fell_back) return fail("containment {s} is not available here: {s}", .{ rec.contain, contain.warning }, error.BadCase);
     const ref_escapes = blk: {
         const path = try std.Io.Dir.path.join(gpa, &.{ opts.case_dir, "reference.escaped" });

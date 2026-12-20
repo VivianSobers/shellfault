@@ -1,7 +1,8 @@
 //! Containment backends: what keeps a run's writes outside its workspace, and its network traffic, away
 //! from the machine. `none` relies on the workspace and the stubs alone. `unshare` (Linux) runs each run in
 //! new user, mount and network namespaces with the top-level directories mounted as overlays, so writes
-//! outside the workspace land in an upper directory that shellfault lists.
+//! outside the workspace land in an upper directory that shellfault lists. `container` runs it in a Docker
+//! or Podman container.
 const std = @import("std");
 const builtin = @import("builtin");
 const Allocator = std.mem.Allocator;
@@ -10,6 +11,7 @@ const manifest = @import("manifest.zig");
 pub const Backend = enum {
     none,
     unshare,
+    container,
 };
 
 pub fn defaultBackend(os: std.Target.Os.Tag) Backend {
@@ -34,6 +36,7 @@ pub fn decide(requested: ?Backend, os: std.Target.Os.Tag, check_ok: bool, is_roo
     const supported = switch (want) {
         .none => true,
         .unshare => os == .linux,
+        .container => os == .linux or os == .macos,
     };
     const ok = want == .none or (supported and check_ok);
     const backend: Backend = if (ok) want else .none;
@@ -62,6 +65,9 @@ pub const Plan = struct {
     dirs: []const []const u8 = &.{},
     /// unshare: top-level directories left as they are.
     uncovered: []const []const u8 = &.{},
+    /// container: the engine binary and the image.
+    engine: []const u8 = "",
+    image: []const u8 = "",
     uid: u32 = 0,
     gid: u32 = 0,
     is_root: bool = false,
@@ -71,6 +77,8 @@ pub const Plan = struct {
         gpa.free(self.dirs);
         for (self.uncovered) |d| gpa.free(d);
         gpa.free(self.uncovered);
+        if (self.engine.len > 0) gpa.free(self.engine);
+        if (self.image.len > 0) gpa.free(self.image);
         self.* = .{};
     }
 
@@ -87,6 +95,7 @@ pub const Plan = struct {
                 }
                 return try std.fmt.allocPrint(gpa, "contain: unshare (not covered: {s})\n", .{if (list.items.len > 0) list.items else "none"});
             },
+            .container => return try std.fmt.allocPrint(gpa, "contain: container ({s}, image {s})\n", .{ std.fs.path.basename(self.engine), self.image }),
         }
     }
 };
@@ -404,11 +413,33 @@ fn checkUnshare(gpa: Allocator, io: std.Io, session_dir: []const u8, plan: *Plan
     return plan.dirs.len > 0;
 }
 
+/// Runs `argv` quietly and returns whether it exited 0.
+fn runQuiet(gpa: Allocator, io: std.Io, argv: []const []const u8) bool {
+    const r = std.process.run(gpa, io, .{ .argv = argv }) catch return false;
+    gpa.free(r.stdout);
+    gpa.free(r.stderr);
+    return r.term == .exited and r.term.exited == 0;
+}
+
+/// Finds an executable on PATH.
+fn findOnPath(gpa: Allocator, name: []const u8) !?[]u8 {
+    const path = std.mem.span(std.c.getenv("PATH") orelse return null);
+    var it = std.mem.tokenizeScalar(u8, path, ':');
+    while (it.next()) |dir| {
+        const full = try std.fs.path.joinZ(gpa, &.{ dir, name });
+        defer gpa.free(full);
+        if (std.c.access(full.ptr, std.c.X_OK) == 0) return try gpa.dupe(u8, full);
+    }
+    return null;
+}
+
 pub const Request = struct {
     backend: ?Backend = null,
+    image: ?[]const u8 = null,
     unsafe: bool = false,
 };
 
+pub var warning_buf: [512]u8 = undefined;
 /// Why the requested backend fell back to `none`, for the warning line.
 pub var warning: []const u8 = "";
 
@@ -426,6 +457,20 @@ pub fn setup(gpa: Allocator, io: std.Io, session_dir: []const u8, req: Request) 
             check_ok = checkUnshare(gpa, io, session_dir, &plan) catch false;
             if (!check_ok) warning = "cannot create user and mount namespaces (on Ubuntu, AppArmor may restrict unprivileged user namespaces)";
         },
+        .container => {
+            const image = req.image orelse return error.MissingImage;
+            const engine = (try findOnPath(gpa, "docker")) orelse (try findOnPath(gpa, "podman"));
+            if (engine) |e| {
+                check_ok = runQuiet(gpa, io, &.{ e, "run", "--rm", "--network", "none", image, "bash", "-c", "true" });
+                if (check_ok) {
+                    plan.engine = e;
+                    plan.image = try gpa.dupe(u8, image);
+                } else {
+                    gpa.free(e);
+                    warning = std.fmt.bufPrint(&warning_buf, "cannot run bash in the image {s}", .{image}) catch "cannot run the image";
+                }
+            } else warning = "neither docker nor podman is on PATH";
+        },
     }
     const d = decide(req.backend, builtin.os.tag, check_ok, is_root, req.unsafe);
     if (d.fell_back and warning.len == 0) warning = "not available on this platform";
@@ -441,6 +486,111 @@ pub fn setup(gpa: Allocator, io: std.Io, session_dir: []const u8, req: Request) 
 fn isTestRoot() bool {
     const v = std.mem.span(std.c.getenv("SF_TEST_AS_ROOT") orelse return false);
     return std.mem.eql(u8, v, "1");
+}
+
+/// The command line for a run under the plan's backend. `run_name` names its container. The caller frees
+/// the result with freeArgv.
+pub fn wrapArgv(
+    gpa: Allocator,
+    plan: Plan,
+    argv: []const []const u8,
+    session_dir: []const u8,
+    script: []const u8,
+    ws: []const u8,
+    env: *const std.process.Environ.Map,
+    run_name: []const u8,
+) ![][]const u8 {
+    var out: std.ArrayList([]const u8) = .empty;
+    errdefer {
+        for (out.items) |a| gpa.free(a);
+        out.deinit(gpa);
+    }
+    switch (plan.backend) {
+        .none, .unshare => {
+            for (argv) |a| try out.append(gpa, try gpa.dupe(u8, a));
+        },
+        .container => {
+            try out.append(gpa, try gpa.dupe(u8, plan.engine));
+            // --init keeps Bash from being process 1, which would ignore the crash signal.
+            for ([_][]const u8{ "run", "--init", "--network", "none", "--name" }) |a| try out.append(gpa, try gpa.dupe(u8, a));
+            try out.append(gpa, try containerName(gpa, run_name));
+            try out.append(gpa, try gpa.dupe(u8, "--user"));
+            try out.append(gpa, try std.fmt.allocPrint(gpa, "{d}:{d}", .{ plan.uid, plan.gid }));
+            try out.append(gpa, try gpa.dupe(u8, "-v"));
+            try out.append(gpa, try std.fmt.allocPrint(gpa, "{s}:{s}", .{ session_dir, session_dir }));
+            const script_dir = std.fs.path.dirname(script) orelse "/";
+            try out.append(gpa, try gpa.dupe(u8, "-v"));
+            try out.append(gpa, try std.fmt.allocPrint(gpa, "{s}:{s}:ro", .{ script_dir, script_dir }));
+            try out.append(gpa, try gpa.dupe(u8, "-w"));
+            try out.append(gpa, try gpa.dupe(u8, ws));
+            var it = env.iterator();
+            while (it.next()) |e| {
+                // The image's own PATH finds its tools; the host's would not.
+                if (std.mem.eql(u8, e.key_ptr.*, "PATH")) continue;
+                try out.append(gpa, try gpa.dupe(u8, "-e"));
+                try out.append(gpa, try std.fmt.allocPrint(gpa, "{s}={s}", .{ e.key_ptr.*, e.value_ptr.* }));
+            }
+            try out.append(gpa, try gpa.dupe(u8, plan.image));
+            // Bash from the image runs the script.
+            try out.append(gpa, try gpa.dupe(u8, "bash"));
+            for (argv[1..]) |a| try out.append(gpa, try gpa.dupe(u8, a));
+        },
+    }
+    return out.toOwnedSlice(gpa);
+}
+
+pub fn freeArgv(gpa: Allocator, argv: [][]const u8) void {
+    for (argv) |a| gpa.free(a);
+    gpa.free(argv);
+}
+
+/// Container names allow letters, digits, '_', '.' and '-'.
+pub fn containerName(gpa: Allocator, run_name: []const u8) ![]u8 {
+    const name = try std.fmt.allocPrint(gpa, "sf-{s}", .{run_name});
+    for (name) |*c| {
+        switch (c.*) {
+            'a'...'z', 'A'...'Z', '0'...'9', '_', '.', '-' => {},
+            else => c.* = '_',
+        }
+    }
+    return name;
+}
+
+/// Paths `docker diff` lists that the engine made, not the script: the mount points, the directories
+/// created to hold them, what is inside them, and the init process that --init adds.
+pub fn containerNoise(path: []const u8, mounts: []const []const u8) bool {
+    for ([_][]const u8{ "/sbin/docker-init", "/usr/sbin/docker-init", "/run/podman-init", "/dev/init" }) |p| {
+        if (std.mem.eql(u8, path, p)) return true;
+    }
+    for (mounts) |m| {
+        // An ancestor of the mount point, the mount point, or a path below it.
+        if (std.mem.startsWith(u8, m, path) and (m.len == path.len or m[path.len] == '/')) return true;
+        if (std.mem.startsWith(u8, path, m) and (path.len == m.len or path[m.len] == '/')) return true;
+    }
+    return false;
+}
+
+/// After a container run: lists what it added or removed outside the mounted session (from `docker diff`)
+/// and removes the container, which also stops one left running by a timeout.
+pub fn finishContainer(gpa: Allocator, io: std.Io, plan: Plan, run_name: []const u8, mounts: []const []const u8, out: *std.ArrayList(Escape)) void {
+    if (plan.backend != .container) return;
+    const name = containerName(gpa, run_name) catch return;
+    defer gpa.free(name);
+    const res = std.process.run(gpa, io, .{ .argv = &.{ plan.engine, "diff", name } }) catch null;
+    if (res) |r| {
+        defer gpa.free(r.stdout);
+        defer gpa.free(r.stderr);
+        var it = std.mem.tokenizeScalar(u8, r.stdout, '\n');
+        while (it.next()) |line| {
+            if (line.len < 3 or line[1] != ' ') continue;
+            const path = line[2..];
+            const removed = line[0] == 'D';
+            if (line[0] != 'A' and !removed) continue;
+            if (containerNoise(path, mounts)) continue;
+            out.append(gpa, .{ .path = gpa.dupe(u8, path) catch continue, .removed = removed }) catch {};
+        }
+    }
+    _ = runQuiet(gpa, io, &.{ plan.engine, "rm", "-f", name });
 }
 
 const testing = std.testing;
@@ -463,6 +613,7 @@ test "backend decision table" {
     try testing.expect(!decide(.none, .linux, true, true, true).refuse);
     try testing.expect(decide(.unshare, .linux, false, true, false).refuse);
     try testing.expect(!decide(.unshare, .linux, true, true, false).refuse);
+    try testing.expect(!decide(.container, .linux, true, true, false).refuse);
 }
 
 test "top-level directory of a path" {
@@ -471,6 +622,22 @@ test "top-level directory of a path" {
     try testing.expectEqualStrings("/", topLevel("/"));
 }
 
+test "container noise is left out of escapes" {
+    const mounts = [_][]const u8{ "/tmp/a/session", "/work/scripts" };
+    try testing.expect(containerNoise("/tmp", &mounts));
+    try testing.expect(containerNoise("/tmp/a", &mounts));
+    try testing.expect(containerNoise("/tmp/a/session/runs/x", &mounts));
+    try testing.expect(containerNoise("/usr/sbin/docker-init", &mounts));
+    try testing.expect(!containerNoise("/tmp/scratch", &mounts));
+    try testing.expect(!containerNoise("/tmp/a/sessionx", &mounts));
+    try testing.expect(!containerNoise("/etc/app.conf", &mounts));
+}
+
+test "container names keep only allowed characters" {
+    const name = try containerName(testing.allocator, "session-1/trial 2");
+    defer testing.allocator.free(name);
+    try testing.expectEqualStrings("sf-session-1_trial_2", name);
+}
 
 test "escapes the reference also had are left out" {
     const gpa = testing.allocator;

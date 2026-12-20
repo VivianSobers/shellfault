@@ -148,6 +148,7 @@ fn runPhase(
     mode: []const u8,
     fault_env: ?[]const u8,
     opts: Options,
+    escapes_out: *std.ArrayList(contain.Escape),
 ) !supervise.Result {
     var env = try phaseEnv(gpa, io, ref, ws, ctl, mode, fault_env, opts);
     defer env.deinit();
@@ -161,7 +162,7 @@ fn runPhase(
     const marker = try std.Io.Dir.path.join(gpa, &.{ ctl, "fault" });
     defer gpa.free(marker);
 
-    return session.superviseContained(gpa, io, ref.ctx, root, .{
+    return session.superviseContained(gpa, io, ref.ctx, root, ws, .{
         .argv = argv,
         .env = &env,
         .cwd = ws,
@@ -171,7 +172,7 @@ fn runPhase(
         .run_id = run_id,
         .fault_marker = if (fault_env != null) marker else null,
         .grace_ms = opts.grace_ms,
-    });
+    }, escapes_out);
 }
 
 /// The end state of the trial workspace, captured the way the reference runs were. Probes run with the
@@ -235,7 +236,12 @@ pub fn run(gpa: Allocator, io: std.Io, ref: Reference, name: []const u8, fault: 
     const recovery_run_id = try std.fmt.allocPrint(gpa, "{s}-r", .{faulted_run_id});
     defer gpa.free(recovery_run_id);
 
-    const faulted = try runPhase(gpa, io, ref, created.root, created.ws, created.ctl, faulted_run_id, "fault", fault_env, opts);
+    var container_escapes: std.ArrayList(contain.Escape) = .empty;
+    defer {
+        for (container_escapes.items) |e| gpa.free(e.path);
+        container_escapes.deinit(gpa);
+    }
+    const faulted = try runPhase(gpa, io, ref, created.root, created.ws, created.ctl, faulted_run_id, "fault", fault_env, opts, &container_escapes);
 
     const trace_path = try std.Io.Dir.path.join(gpa, &.{ created.ctl, "trace.log" });
     defer gpa.free(trace_path);
@@ -285,7 +291,7 @@ pub fn run(gpa: Allocator, io: std.Io, ref: Reference, name: []const u8, fault: 
 
     var recovery: ?supervise.Result = null;
     if (!faulted.timed_out) {
-        recovery = try runPhase(gpa, io, ref, created.root, created.ws, recovery_ctl, recovery_run_id, "recovery", null, opts);
+        recovery = try runPhase(gpa, io, ref, created.root, created.ws, recovery_ctl, recovery_run_id, "recovery", null, opts, &container_escapes);
     }
 
     const recovered = try buildManifest(gpa, io, ref, created.ws, recovery_ctl, opts);
@@ -302,7 +308,7 @@ pub fn run(gpa: Allocator, io: std.Io, ref: Reference, name: []const u8, fault: 
     };
     const doubled = if (sc) |x| try onceRepeated(gpa, io, x, created.ctl, recovery_ctl) else false;
 
-    const all_escapes = try session.collectEscapes(gpa, io, ref.ctx, created.root);
+    const all_escapes = try session.collectEscapes(gpa, io, ref.ctx, created.root, &container_escapes);
     defer contain.freeEscapes(gpa, all_escapes);
     const escaped = try contain.newEscapes(gpa, all_escapes, ref.ctx.ref_escapes);
     errdefer contain.freeEscapes(gpa, escaped);
