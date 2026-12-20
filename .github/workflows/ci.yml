@@ -9,6 +9,8 @@ on:
 jobs:
   check:
     strategy:
+      # Let both platforms finish, so one failure does not hide the other's results.
+      fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest]
     runs-on: ${{ matrix.os }}
