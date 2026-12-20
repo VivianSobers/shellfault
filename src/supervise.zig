@@ -262,8 +262,23 @@ fn hasNulDelimitedEntry(haystack: []const u8, entry: []const u8) bool {
     return false;
 }
 
+/// macOS has no subreaper, so a process forked while a scan runs can be missed. Scans again until one
+/// finds nothing left of the run.
 fn cleanupDarwin(gpa: Allocator, run_id: []const u8) !u32 {
     if (!builtin.os.tag.isDarwin()) return 0;
+    var leftovers: u32 = 0;
+    var round: usize = 0;
+    while (round < 10) : (round += 1) {
+        const found = try killDarwinRun(gpa, run_id, &leftovers);
+        if (found == 0) break;
+        sleepMs(50);
+    }
+    return leftovers;
+}
+
+/// One scan: signals every process of the user that carries the run's ID and returns how many it found.
+/// `leftovers` gets how many of them were still alive after SIGKILL.
+fn killDarwinRun(gpa: Allocator, run_id: []const u8, leftovers: *u32) !usize {
     const my_uid = std.c.getuid();
     const my_pid = std.c.getpid();
 
@@ -301,6 +316,7 @@ fn cleanupDarwin(gpa: Allocator, run_id: []const u8) !u32 {
         }
     }
 
+    leftovers.* = 0;
     if (to_kill.items.len == 0) return 0;
 
     for (to_kill.items) |p| {
@@ -327,11 +343,10 @@ fn cleanupDarwin(gpa: Allocator, run_id: []const u8) !u32 {
     }
     sleepMs(10);
 
-    var leftovers: u32 = 0;
     for (to_kill.items) |p| {
-        if (pidAlive(p)) leftovers += 1;
+        if (pidAlive(p)) leftovers.* += 1;
     }
-    return leftovers;
+    return to_kill.items.len;
 }
 
 fn cleanupLinux(gpa: Allocator, run_id: []const u8) !u32 {
