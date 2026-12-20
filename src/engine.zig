@@ -698,7 +698,9 @@ pub fn run(gpa: Allocator, io: std.Io, opts: cli.RunOptions, b: *session.Baselin
             number += 1;
             const name = try std.fmt.allocPrint(gpa, "trial-{d:0>4}", .{number});
             defer gpa.free(name);
-            var outcome = try trial.run(gpa, io, ref, name, p.fault, trial_opts);
+            var t_opts = trial_opts;
+            if (p.boundary) |bd| t_opts.point = pointInfo(bd);
+            var outcome = try trial.run(gpa, io, ref, name, p.fault, t_opts);
             defer outcome.deinit(gpa);
             var loc_buf: [std.Io.Dir.max_path_bytes + 16]u8 = undefined;
             rec.row(rowFor(b.ctx.abs_script, number, .crash, outcome.verdict, @tagName(opts.signal), p, &loc_buf));
@@ -730,7 +732,9 @@ pub fn run(gpa: Allocator, io: std.Io, opts: cli.RunOptions, b: *session.Baselin
             number += 1;
             const name = try std.fmt.allocPrint(gpa, "trial-{d:0>4}", .{number});
             defer gpa.free(name);
-            var outcome = try trial.run(gpa, io, ref, name, p.fault, trial_opts);
+            var t_opts = trial_opts;
+            if (p.boundary) |bd| t_opts.point = pointInfo(bd);
+            var outcome = try trial.run(gpa, io, ref, name, p.fault, t_opts);
             defer outcome.deinit(gpa);
             var what_buf: [256]u8 = undefined;
             const what = std.fmt.bufPrint(&what_buf, "{s}#{d}", .{ p.fault.fail.name, p.fault.fail.call }) catch p.fault.fail.name;

@@ -205,6 +205,13 @@ pub fn run(gpa: Allocator, io: std.Io, opts: Options) !Result {
         .grace_ms = rec.grace_ms,
         .seed = rec.seed,
         .after_faulted = if (opts.shell == .crash) shell_hook.hook() else null,
+        .point = if (rec.file) |file| .{
+            .id = rec.boundary_id,
+            .file = file,
+            .line = rec.line orelse 0,
+            .funcs = rec.functions orelse "",
+            .command = rec.command orelse "",
+        } else null,
     });
     defer outcome.deinit(gpa);
     if (opts.shell == .recovery) openShell(gpa, outcome.ws, "at the end of recovery", io);

@@ -41,7 +41,7 @@ pub const Fixture = union(enum) {
 };
 
 pub const allowed_keys = [_][:0]const u8{
-    "script", "args", "fixture", "ignore", "normalize", "probes", "stubs", "once", "optional", "select",
+    "script", "args", "fixture", "ignore", "normalize", "probes", "stubs", "once", "optional", "select", "check",
 };
 
 pub var err_msg: []const u8 = "";
@@ -293,9 +293,25 @@ const sandbox_prelude =
     \\  return out
     \\end
     \\sf_points_mt, sf_calls_mt = Points, Calls
+    \\
+    \\-- The diff a check() hook sees.
+    \\local Diff = {}
+    \\Diff.__index = Diff
+    \\function Diff:paths()
+    \\  local out = {}
+    \\  for i, ch in ipairs(self.changes) do out[i] = ch.path end
+    \\  return out
+    \\end
+    \\function Diff:only(pattern)
+    \\  for _, ch in ipairs(self.changes) do
+    \\    if not glob(pattern, ch.path) then return false end
+    \\  end
+    \\  return true
+    \\end
+    \\sf_diff_mt = Diff
 ;
 
-/// A crash point as select() sees it.
+/// A crash point as select() and check() see it.
 pub const PointInfo = struct {
     id: []const u8,
     file: []const u8,
@@ -349,6 +365,24 @@ pub const Selected = struct {
     }
 };
 
+pub const ChangeInfo = struct {
+    path: []const u8,
+    what: []const u8,
+};
+
+/// What check() sees of one trial.
+pub const CheckInfo = struct {
+    verdict: []const u8,
+    mode: []const u8,
+    boundary: ?PointInfo,
+    /// The failed command, in failure trials.
+    command: ?[]const u8 = null,
+    changes: []const ChangeInfo,
+};
+
+/// Names a check() hook may return.
+pub const verdict_names = [_][]const u8{ "PASS", "SILENT", "STUCK", "DRIFT", "DOUBLE", "ESCAPED", "DIVERGED", "TIMEOUT" };
+
 fn setString(l: *c.lua_State, key: [:0]const u8, value: []const u8) void {
     _ = c.lua_pushlstring(l, value.ptr, value.len);
     c.lua_setfield(l, -2, key);
@@ -384,6 +418,7 @@ pub const Scenario = struct {
     once: []const Effect = &.{},
     optional: []const Effect = &.{},
     select_ref: ?c_int = null,
+    check_ref: ?c_int = null,
 
     pub fn deinit(self: *Scenario, gpa: Allocator) void {
         c.lua_close(self.l);
@@ -552,6 +587,49 @@ pub const Scenario = struct {
             out.calls = keys;
         }
         return out;
+    }
+
+    /// Calls `check(trial)`. Returns the verdict it gave, or null when it returned nothing.
+    pub fn check(self: *Scenario, info: CheckInfo) !?[]const u8 {
+        const ref = self.check_ref orelse return null;
+        const l = self.l;
+        const top = c.lua_gettop(l);
+        defer c.lua_settop(l, top);
+        _ = c.lua_rawgeti(l, c.LUA_REGISTRYINDEX, ref);
+        c.lua_createtable(l, 0, 4);
+        setString(l, "verdict", info.verdict);
+        setString(l, "mode", info.mode);
+        if (info.boundary) |b| {
+            pushPoint(l, b);
+            c.lua_setfield(l, -2, "boundary");
+        }
+        if (info.command) |cmd| setString(l, "command", cmd);
+        c.lua_createtable(l, 0, 1);
+        c.lua_createtable(l, @intCast(info.changes.len), 0);
+        for (info.changes, 1..) |ch, i| {
+            c.lua_createtable(l, 0, 2);
+            setString(l, "path", ch.path);
+            setString(l, "what", ch.what);
+            c.lua_rawseti(l, -2, @intCast(i));
+        }
+        c.lua_setfield(l, -2, "changes");
+        _ = c.lua_getglobal(l, "sf_diff_mt");
+        _ = c.lua_setmetatable(l, -2);
+        c.lua_setfield(l, -2, "diff");
+        if (c.lua_pcallk(l, 1, 1, 0, 0, null) != c.LUA_OK) return failFromLua(l, "check");
+        switch (c.lua_type(l, -1)) {
+            c.LUA_TNIL => return null,
+            c.LUA_TSTRING => {
+                var len: usize = 0;
+                const ptr = c.lua_tolstring(l, -1, &len);
+                const text = ptr[0..len];
+                for (verdict_names) |name| {
+                    if (std.mem.eql(u8, name, text)) return name;
+                }
+                return fail("check returned \"{s}\", which is not a verdict", .{text});
+            },
+            else => return fail("check must return a verdict name or nil", .{}),
+        }
     }
 
     pub fn matchesEffect(self: *Scenario, entries: []const Effect, cmd: []const u8, args: []const u8) !bool {
@@ -758,6 +836,10 @@ fn readKey(s: *Scenario, comptime key: []const u8) !void {
         try checkType(l, key, c.LUA_TFUNCTION, "a function");
         c.lua_pushvalue(l, -1);
         s.select_ref = c.luaL_ref(l, c.LUA_REGISTRYINDEX);
+    } else if (comptime std.mem.eql(u8, key, "check")) {
+        try checkType(l, key, c.LUA_TFUNCTION, "a function");
+        c.lua_pushvalue(l, -1);
+        s.check_ref = c.luaL_ref(l, c.LUA_REGISTRYINDEX);
     }
 }
 
@@ -828,6 +910,7 @@ test "scenario values are read" {
         \\  probes = { db = "cat db.txt" },
         \\  stubs = { curl = { stdout = "ok\n" }, useradd = { bash = "stubs/useradd.bash" } },
         \\  once = { { cmd = "curl", match = "-X POST" } },
+        \\  check = function(trial) return nil end,
         \\}
     );
     const p = try tmpPath(gpa, io, &tmp, "s.lua");
@@ -841,6 +924,7 @@ test "scenario values are read" {
     try testing.expectEqualStrings("curl", s.stubs[0].cmd);
     try testing.expectEqualStrings("ok\n", s.stubs[0].stdout.?);
     try testing.expect(std.mem.endsWith(u8, s.stubs[1].bash.?, "/stubs/useradd.bash"));
+    try testing.expect(s.check_ref != null);
     const n = (try s.normalizeText(gpa, "etc/app.conf", "a\ngenerated=123\n")).?;
     defer gpa.free(n);
     try testing.expectEqualStrings("a\ngenerated=X\n", n);
@@ -924,4 +1008,28 @@ test "select returns chosen points and calls" {
     try testing.expect(!sel.hasPoint("3") and !sel.hasPoint("5"));
     try testing.expect(sel.hasCall("cp", 1));
     try testing.expect(!sel.hasCall("mv", 1));
+}
+
+test "check replaces the verdict and rejects unknown names" {
+    const gpa = testing.allocator;
+    const io = testing.io;
+    var tmp = testing.tmpDir(.{});
+    defer tmp.cleanup();
+    try writeScenario(tmp.dir, io, "s.lua",
+        \\return {
+        \\  check = function(t)
+        \\    if t.verdict == "DRIFT" and t.diff:only("cache/*") then return "PASS" end
+        \\    if t.mode == "fail" then return "NOPE" end
+        \\  end,
+        \\}
+    );
+    const path = try tmpPath(gpa, io, &tmp, "s.lua");
+    defer gpa.free(path);
+    const s = try load(gpa, io, path);
+    defer s.deinit(gpa);
+    const cache = [_]ChangeInfo{.{ .path = "cache/a", .what = "content" }};
+    const other = [_]ChangeInfo{ .{ .path = "cache/a", .what = "content" }, .{ .path = "conf", .what = "added" } };
+    try testing.expectEqualStrings("PASS", (try s.check(.{ .verdict = "DRIFT", .mode = "crash", .boundary = null, .changes = &cache })).?);
+    try testing.expect((try s.check(.{ .verdict = "DRIFT", .mode = "crash", .boundary = null, .changes = &other })) == null);
+    try testing.expectError(error.Scenario, s.check(.{ .verdict = "STUCK", .mode = "fail", .boundary = null, .changes = &other }));
 }

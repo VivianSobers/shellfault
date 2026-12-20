@@ -79,6 +79,8 @@ pub const Options = struct {
     grace_ms: u32 = 2000,
     seed: u64 = 1,
     after_faulted: ?Hook = null,
+    /// The fault point as a scenario's check() hook sees it.
+    point: ?scenario.PointInfo = null,
 };
 
 pub const Outcome = struct {
@@ -295,7 +297,7 @@ pub fn run(gpa: Allocator, io: std.Io, ref: Reference, name: []const u8, fault: 
     };
     const doubled = if (sc) |x| try onceRepeated(gpa, io, x, created.ctl, recovery_ctl) else false;
 
-    const v = verdict.classify(.{
+    var v = verdict.classify(.{
         .mode = fault,
         .faulted_exit = faulted.exit,
         .faulted_timed_out = faulted.timed_out,
@@ -308,6 +310,18 @@ pub fn run(gpa: Allocator, io: std.Io, ref: Reference, name: []const u8, fault: 
         .optional = optional,
         .doubled = doubled,
     });
+    if (sc) |x| if (x.check_ref != null) {
+        const infos = try gpa.alloc(scenario.ChangeInfo, recovered_changes.len);
+        defer gpa.free(infos);
+        for (recovered_changes, infos) |ch, *info| info.* = .{ .path = ch.path, .what = @tagName(ch.what) };
+        if (try x.check(.{
+            .verdict = @tagName(v),
+            .mode = @tagName(@as(verdict.Mode, fault)),
+            .boundary = opts.point,
+            .command = if (fault == .fail) fault.fail.name else null,
+            .changes = infos,
+        })) |vname| v = verdict.Verdict.parse(vname).?;
+    };
 
     return Outcome{
         .root = created.root,

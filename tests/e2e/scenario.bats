@@ -167,6 +167,28 @@ LUA
   [[ "$output" == *"fail  touch#2"* ]]
 }
 
+@test "check replaces verdicts, and an unknown verdict is an error" {
+  # A crash between the append and the marker appends twice.
+  mkscript "t.sh" $'if [ ! -e done ]; then\n  echo a >> log\n  touch done\nfi'
+  run sf run --mode crash --out "${BATS_TEST_TMPDIR}/out" "${BATS_TEST_TMPDIR}/t.sh"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"DRIFT"* ]]
+  scenario <<'LUA'
+return {
+  check = function(t)
+    if t.verdict == "DRIFT" and t.diff:only("log") then return "PASS" end
+  end,
+}
+LUA
+  run sf run -f "$SC/shellfault.lua" --mode crash --out "${BATS_TEST_TMPDIR}/out" "${BATS_TEST_TMPDIR}/t.sh"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"findings: 0"* ]]
+  printf 'return { check = function(t) return "FINE" end }\n' | scenario
+  run sf run -f "$SC/shellfault.lua" --mode crash --out "${BATS_TEST_TMPDIR}/out" "${BATS_TEST_TMPDIR}/t.sh"
+  [ "$status" -eq 2 ]
+  [[ "$output" == *"FINE"* ]]
+}
+
 @test "a case recorded with a scenario replays with it" {
   run sf run -f "${CORPUS_DIR}/webhook-once/shellfault.lua" --mode crash --out "${BATS_TEST_TMPDIR}/out" "${CORPUS_DIR}/webhook-once/buggy.sh"
   [ "$status" -eq 1 ]
