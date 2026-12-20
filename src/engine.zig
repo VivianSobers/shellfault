@@ -158,6 +158,148 @@ fn callOrder(calls: []const trace.Call, c: trace.Call) usize {
     return calls.len;
 }
 
+/// What the engine keeps of a finished trial: its verdict and what it wrote outside the workspace.
+pub const TrialResult = struct {
+    verdict: verdict.Verdict,
+    escapes: []contain.Escape,
+
+    pub fn deinit(self: TrialResult, gpa: Allocator) void {
+        contain.freeEscapes(gpa, self.escapes);
+    }
+};
+
+/// Prints each finished trial's row, in plan order, and counts its verdict.
+const RowSink = struct {
+    rec: *Recorder,
+    b: *const session.Baseline,
+    mode: verdict.Mode,
+    signal: []const u8,
+    summary: *Summary,
+    mode_summary: Summary = .{},
+
+    fn done(self: *RowSink, number: usize, p: Planned, r: TrialResult) void {
+        var what_buf: [256]u8 = undefined;
+        const what = switch (p.fault) {
+            .crash => self.signal,
+            .fail => |f| std.fmt.bufPrint(&what_buf, "{s}#{d}", .{ f.name, f.call }) catch f.name,
+        };
+        var loc_buf: [std.Io.Dir.max_path_bytes + 16]u8 = undefined;
+        self.rec.row(rowFor(self.b.ctx.abs_script, number, self.mode, r.verdict, what, p, &loc_buf), r.escapes);
+        self.mode_summary.add(r.verdict);
+        self.summary.add(r.verdict);
+    }
+};
+
+/// Runs planned trials one at a time, or with `-j N` in up to N worker processes. Workers write their
+/// case directories themselves; the rows come out in plan order either way, with the same numbers.
+const Runner = struct {
+    gpa: Allocator,
+    io: std.Io,
+    opts: cli.RunOptions,
+    b: *const session.Baseline,
+    cc: *const CaseContext,
+    ref: trial.Reference,
+    trial_opts: trial.Options,
+
+    /// Runs trial `number` for `p`: writes its case if it did not pass and removes its run directory.
+    fn one(self: *const Runner, number: usize, p: Planned) !TrialResult {
+        const gpa = self.gpa;
+        const name = try std.fmt.allocPrint(gpa, "trial-{d:0>4}", .{number});
+        defer gpa.free(name);
+        var t_opts = self.trial_opts;
+        if (p.boundary) |bd| t_opts.point = pointInfo(bd);
+        var outcome = try trial.run(gpa, self.io, self.ref, name, p.fault, t_opts);
+        defer outcome.deinit(gpa);
+        if (outcome.verdict != .PASS) {
+            const case_dir = try writeCase(gpa, self.io, self.opts, self.b, self.cc, number, p, &outcome, self.trial_opts.grace_ms);
+            gpa.free(case_dir);
+        }
+        std.Io.Dir.cwd().deleteTree(self.io, outcome.root) catch {};
+        const escapes = try gpa.alloc(contain.Escape, outcome.escaped.len);
+        for (outcome.escaped, escapes) |e, *o| o.* = .{ .path = try gpa.dupe(u8, e.path), .removed = e.removed };
+        return .{ .verdict = outcome.verdict, .escapes = escapes };
+    }
+
+    fn resultPath(self: *const Runner, number: usize) ![]u8 {
+        const name = try std.fmt.allocPrint(self.gpa, "trial-{d:0>4}.result", .{number});
+        defer self.gpa.free(name);
+        return std.fs.path.join(self.gpa, &.{ self.b.ctx.session_dir, "runs", name });
+    }
+
+    /// Runs `plan`, numbering its trials from first_number + 1, and hands each result to `sink` in order.
+    fn runAll(self: *const Runner, plan: []const Planned, first_number: usize, sink: *RowSink) !void {
+        const gpa = self.gpa;
+        if (self.opts.jobs <= 1 or plan.len <= 1) {
+            for (plan, 0..) |p, i| {
+                const r = try self.one(first_number + i + 1, p);
+                defer r.deinit(gpa);
+                sink.done(first_number + i + 1, p, r);
+            }
+            return;
+        }
+
+        const results = try gpa.alloc(?TrialResult, plan.len);
+        defer {
+            for (results) |r| if (r) |x| x.deinit(gpa);
+            gpa.free(results);
+        }
+        @memset(results, null);
+        const Worker = struct { pid: std.c.pid_t, index: usize };
+        var running: std.ArrayList(Worker) = .empty;
+        defer running.deinit(gpa);
+        var next_start: usize = 0;
+        var next_print: usize = 0;
+        var failed = false;
+        while (next_print < plan.len) {
+            while (!failed and running.items.len < self.opts.jobs and next_start < plan.len) : (next_start += 1) {
+                const number = first_number + next_start + 1;
+                const pid = std.c.fork();
+                if (pid < 0) return error.ForkFailed;
+                if (pid == 0) {
+                    const r = self.one(number, plan[next_start]) catch std.c._exit(3);
+                    const text = escapesText(gpa, r.escapes) catch std.c._exit(3);
+                    const body = std.fmt.allocPrint(gpa, "{s}\n{s}", .{ @tagName(r.verdict), text }) catch std.c._exit(3);
+                    const path = self.resultPath(number) catch std.c._exit(3);
+                    std.Io.Dir.cwd().writeFile(self.io, .{ .sub_path = path, .data = body }) catch std.c._exit(3);
+                    std.c._exit(0);
+                }
+                try running.append(gpa, .{ .pid = pid, .index = next_start });
+            }
+            if (running.items.len == 0) break;
+
+            var status: c_int = 0;
+            const pid = std.c.waitpid(-1, &status, 0);
+            if (pid < 0) return error.WaitpidFailed;
+            for (running.items, 0..) |w, k| {
+                if (w.pid != pid) continue;
+                _ = running.swapRemove(k);
+                const number = first_number + w.index + 1;
+                const path = try self.resultPath(number);
+                defer gpa.free(path);
+                const ustatus: u32 = @bitCast(status);
+                const ok = std.posix.W.IFEXITED(ustatus) and std.posix.W.EXITSTATUS(ustatus) == 0;
+                const text = if (ok) std.Io.Dir.cwd().readFileAlloc(self.io, path, gpa, .limited(16 * 1024 * 1024)) catch null else null;
+                if (text) |t| {
+                    defer gpa.free(t);
+                    std.Io.Dir.cwd().deleteFile(self.io, path) catch {};
+                    const nl = std.mem.indexOfScalar(u8, t, '\n') orelse t.len;
+                    const v = verdict.Verdict.parse(t[0..nl]) orelse {
+                        failed = true;
+                        break;
+                    };
+                    results[w.index] = .{ .verdict = v, .escapes = try parseEscapes(gpa, t[@min(nl + 1, t.len)..]) };
+                } else failed = true;
+                break;
+            }
+            while (next_print < plan.len) : (next_print += 1) {
+                const r = results[next_print] orelse break;
+                sink.done(first_number + next_print + 1, plan[next_print], r);
+            }
+            if (failed and running.items.len == 0) return error.TrialFailed;
+        }
+    }
+};
+
 /// One line per path: "wrote /etc/x" or "removed /etc/y".
 pub fn escapesText(gpa: Allocator, list: []const contain.Escape) ![]u8 {
     var out: std.ArrayList(u8) = .empty;
@@ -184,8 +326,14 @@ pub fn parseEscapes(gpa: Allocator, text: []const u8) ![]contain.Escape {
     return out.toOwnedSlice(gpa);
 }
 
-fn printEscapes(rec: *Recorder, list: []const contain.Escape) void {
-    for (list) |e| rec.line("  {s} {s}\n", .{ if (e.removed) "removed" else "wrote", e.path });
+/// Prints escapesText output indented under a row.
+pub fn printEscapeLines(gpa: Allocator, io: std.Io, text: []const u8) void {
+    var it = std.mem.tokenizeScalar(u8, text, '\n');
+    while (it.next()) |l| {
+        const out = std.fmt.allocPrint(gpa, "  {s}\n", .{l}) catch return;
+        defer gpa.free(out);
+        std.Io.File.stdout().writeStreamingAll(io, out) catch {};
+    }
 }
 
 pub fn pointInfo(bd: trace.Boundary) scenario.PointInfo {
@@ -420,10 +568,13 @@ pub const Recorder = struct {
         self.flush();
     }
 
-    pub fn row(self: *Recorder, r: Row) void {
+    pub fn row(self: *Recorder, r: Row, escapes: []const contain.Escape) void {
         const text = formatRow(self.gpa, r) catch return;
         defer self.gpa.free(text);
+        const esc = escapesText(self.gpa, escapes) catch return;
+        defer self.gpa.free(esc);
         std.Io.File.stdout().writeStreamingAll(self.io, text) catch {};
+        printEscapeLines(self.gpa, self.io, esc);
         self.rows.print(self.gpa, "{d}\t{s}\t{s}\t", .{ r.number, r.mode, r.verdict }) catch return;
         appendEscaped(self.gpa, &self.rows, r.what) catch return;
         self.rows.append(self.gpa, '\t') catch return;
@@ -432,6 +583,8 @@ pub const Recorder = struct {
         appendEscaped(self.gpa, &self.rows, r.location) catch return;
         self.rows.append(self.gpa, '\t') catch return;
         appendEscaped(self.gpa, &self.rows, r.command) catch return;
+        self.rows.append(self.gpa, '\t') catch return;
+        appendEscaped(self.gpa, &self.rows, esc) catch return;
         self.rows.append(self.gpa, '\n') catch return;
         self.flush();
     }
@@ -740,6 +893,15 @@ pub fn run(gpa: Allocator, io: std.Io, opts: cli.RunOptions, b: *session.Baselin
     const chosen_by = try scenarioSelect(gpa, b);
     defer chosen_by.deinit(gpa);
 
+    var runner: Runner = .{
+        .gpa = gpa,
+        .io = io,
+        .opts = opts,
+        .b = b,
+        .cc = &cc,
+        .ref = ref,
+        .trial_opts = trial_opts,
+    };
     var number: usize = 0;
     if (opts.mode == .crash or opts.mode == .both) {
         const sel = try selectCrashPoints(gpa, b, opts, chosen_by);
@@ -748,27 +910,10 @@ pub fn run(gpa: Allocator, io: std.Io, opts: cli.RunOptions, b: *session.Baselin
         defer gpa.free(plan);
 
         rec.rowsHere("crash");
-        var crash_summary = Summary{};
-        for (plan) |p| {
-            number += 1;
-            const name = try std.fmt.allocPrint(gpa, "trial-{d:0>4}", .{number});
-            defer gpa.free(name);
-            var t_opts = trial_opts;
-            if (p.boundary) |bd| t_opts.point = pointInfo(bd);
-            var outcome = try trial.run(gpa, io, ref, name, p.fault, t_opts);
-            defer outcome.deinit(gpa);
-            var loc_buf: [std.Io.Dir.max_path_bytes + 16]u8 = undefined;
-            rec.row(rowFor(b.ctx.abs_script, number, .crash, outcome.verdict, @tagName(opts.signal), p, &loc_buf));
-            printEscapes(&rec, outcome.escaped);
-            crash_summary.add(outcome.verdict);
-            summary.add(outcome.verdict);
-            if (outcome.verdict != .PASS) {
-                const case_dir = try writeCase(gpa, io, opts, b, &cc, number, p, &outcome, trial_opts.grace_ms);
-                gpa.free(case_dir);
-            }
-            std.Io.Dir.cwd().deleteTree(io, outcome.root) catch {};
-        }
-        const counts = try formatCounts(gpa, crash_summary);
+        var sink: RowSink = .{ .rec = &rec, .b = b, .mode = .crash, .signal = @tagName(opts.signal), .summary = &summary };
+        try runner.runAll(plan, number, &sink);
+        number += plan.len;
+        const counts = try formatCounts(gpa, sink.mode_summary);
         defer gpa.free(counts);
         rec.line("crash: {s}\n", .{counts});
         if (sel.skipped > 0 or opts.selection != .exhaustive or chosen_by.points != null) {
@@ -783,29 +928,10 @@ pub fn run(gpa: Allocator, io: std.Io, opts: cli.RunOptions, b: *session.Baselin
         defer fp.deinit(gpa);
 
         rec.rowsHere("fail");
-        var fail_summary = Summary{};
-        for (fp.planned) |p| {
-            number += 1;
-            const name = try std.fmt.allocPrint(gpa, "trial-{d:0>4}", .{number});
-            defer gpa.free(name);
-            var t_opts = trial_opts;
-            if (p.boundary) |bd| t_opts.point = pointInfo(bd);
-            var outcome = try trial.run(gpa, io, ref, name, p.fault, t_opts);
-            defer outcome.deinit(gpa);
-            var what_buf: [256]u8 = undefined;
-            const what = std.fmt.bufPrint(&what_buf, "{s}#{d}", .{ p.fault.fail.name, p.fault.fail.call }) catch p.fault.fail.name;
-            var loc_buf: [std.Io.Dir.max_path_bytes + 16]u8 = undefined;
-            rec.row(rowFor(b.ctx.abs_script, number, .fail, outcome.verdict, what, p, &loc_buf));
-            printEscapes(&rec, outcome.escaped);
-            fail_summary.add(outcome.verdict);
-            summary.add(outcome.verdict);
-            if (outcome.verdict != .PASS) {
-                const case_dir = try writeCase(gpa, io, opts, b, &cc, number, p, &outcome, trial_opts.grace_ms);
-                gpa.free(case_dir);
-            }
-            std.Io.Dir.cwd().deleteTree(io, outcome.root) catch {};
-        }
-        const counts = try formatCounts(gpa, fail_summary);
+        var sink: RowSink = .{ .rec = &rec, .b = b, .mode = .fail, .signal = "", .summary = &summary };
+        try runner.runAll(fp.planned, number, &sink);
+        number += fp.planned.len;
+        const counts = try formatCounts(gpa, sink.mode_summary);
         defer gpa.free(counts);
         rec.line("fail ({s}): {s}\n", .{ @tagName(opts.fail_kind), counts });
         if (fp.skipped > 0 or opts.selection != .exhaustive or chosen_by.calls != null) {

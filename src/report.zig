@@ -97,6 +97,8 @@ fn printRows(gpa: Allocator, io: std.Io, rows: []const u8, mode: []const u8) !vo
         defer gpa.free(location);
         const command = try trace.unescapeCommand(gpa, f.next() orelse "");
         defer gpa.free(command);
+        const escapes = try trace.unescapeCommand(gpa, f.next() orelse "");
+        defer gpa.free(escapes);
         const text = try engine.formatRow(gpa, .{
             .number = std.fmt.parseInt(usize, number_s, 10) catch 0,
             .mode = row_mode,
@@ -108,5 +110,6 @@ fn printRows(gpa: Allocator, io: std.Io, rows: []const u8, mode: []const u8) !vo
         });
         defer gpa.free(text);
         std.Io.File.stdout().writeStreamingAll(io, text) catch {};
+        engine.printEscapeLines(gpa, io, escapes);
     }
 }

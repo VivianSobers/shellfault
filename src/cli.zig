@@ -37,6 +37,8 @@ pub const RunOptions = struct {
     image: ?[]const u8 = null,
     /// Run as root without containment.
     unsafe: bool = false,
+    /// Trials run at the same time.
+    jobs: usize = 1,
 };
 
 var allow_buf: [64][]const u8 = undefined;
@@ -236,6 +238,12 @@ pub fn parse(gpa: Allocator, argv: []const []const u8) !Options {
             run_opts.contain = try parseEnumArg(Contain, "containment backend", v);
         } else if (try optValue(argv, &i, "--image", null)) |v| {
             run_opts.image = v;
+        } else if (try optValue(argv, &i, "--jobs", "-j")) |v| {
+            run_opts.jobs = std.fmt.parseInt(usize, v, 10) catch 0;
+            if (run_opts.jobs == 0) {
+                err_msg = "invalid number of jobs";
+                return error.Usage;
+            }
         } else if (std.mem.eql(u8, arg, "--unsafe")) {
             run_opts.unsafe = true;
         } else if (std.mem.eql(u8, arg, "--keep")) {
