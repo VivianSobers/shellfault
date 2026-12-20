@@ -28,10 +28,13 @@ pub const RunOptions = struct {
     seed: ?u64 = null,
     keep: bool = false,
     fail_kind: FailKind = .before,
+    /// Commands from the deny list that run for real (`--allow CMD`, repeatable).
+    allow: []const []const u8 = &.{},
     /// Scenario file given with `-f`. When null, `./shellfault.lua` is used if it exists.
     scenario: ?[]const u8 = null,
 };
 
+var allow_buf: [64][]const u8 = undefined;
 
 pub const FailKind = enum {
     before,
@@ -160,6 +163,7 @@ pub fn parse(gpa: Allocator, argv: []const []const u8) !Options {
     };
 
     var script_set = false;
+    var n_allow: usize = 0;
     var i: usize = 1;
     while (i < argv.len) : (i += 1) {
         const arg = argv[i];
@@ -206,6 +210,14 @@ pub fn parse(gpa: Allocator, argv: []const []const u8) !Options {
             run_opts.mode = try parseEnumArg(Mode, "mode", v);
         } else if (try optValue(argv, &i, "--fail-kind", null)) |v| {
             run_opts.fail_kind = try parseEnumArg(FailKind, "failure kind", v);
+        } else if (try optValue(argv, &i, "--allow", null)) |v| {
+            if (n_allow == allow_buf.len) {
+                err_msg = "too many --allow options";
+                return error.Usage;
+            }
+            allow_buf[n_allow] = v;
+            n_allow += 1;
+            run_opts.allow = allow_buf[0..n_allow];
         } else if (try optValue(argv, &i, "--scenario", "-f")) |v| {
             run_opts.scenario = v;
         } else if (std.mem.eql(u8, arg, "--keep")) {
@@ -296,9 +308,12 @@ test "parses replay with a shell point" {
     try std.testing.expectEqual(ShellAt.crash, opts.replay.shell);
 }
 
-test "parses a scenario file" {
-    const argv = [_][]const u8{ "run", "-f", "sc.lua" };
+test "parses allow and scenario" {
+    const argv = [_][]const u8{ "run", "--allow", "curl", "--allow=git:push", "-f", "sc.lua" };
     const opts = try parse(std.testing.allocator, &argv);
+    try std.testing.expectEqual(@as(usize, 2), opts.run.allow.len);
+    try std.testing.expectEqualStrings("curl", opts.run.allow[0]);
+    try std.testing.expectEqualStrings("git:push", opts.run.allow[1]);
     try std.testing.expectEqualStrings("sc.lua", opts.run.scenario.?);
     try std.testing.expectEqualStrings("", opts.run.script);
 }

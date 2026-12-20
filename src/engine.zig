@@ -506,6 +506,19 @@ pub fn writeCase(
     defer gpa.free(recovery_out);
     try case.writeFile(io, dir, "recovery.out", recovery_out);
 
+    // The effects journal of both runs, when stubs were called.
+    var effects: std.ArrayList(u8) = .empty;
+    defer effects.deinit(gpa);
+    for ([_][2][]const u8{ .{ "faulted", outcome.faulted_ctl }, .{ "recovery", outcome.recovery_ctl } }) |part| {
+        const path = try std.Io.Dir.path.join(gpa, &.{ part[1], "effects.log" });
+        defer gpa.free(path);
+        const text = std.Io.Dir.cwd().readFileAlloc(io, path, gpa, .limited(64 * 1024 * 1024)) catch continue;
+        defer gpa.free(text);
+        try effects.print(gpa, "# {s} run\n", .{part[0]});
+        try effects.appendSlice(gpa, text);
+    }
+    if (effects.items.len > 0) try case.writeFile(io, dir, "effects.log", effects.items);
+
     const state_text = try case.manifestText(gpa, outcome.recovered);
     defer gpa.free(state_text);
     try case.writeFile(io, dir, "state.manifest", state_text);
@@ -553,6 +566,7 @@ pub fn writeCase(
         .fixture = b.ctx.abs_fixture,
         .scenario = if (b.ctx.scenario) |sc| sc.path else null,
         .scenario_sha256 = if (b.ctx.scenario) |sc| &sc.sha256 else null,
+        .allow = opts.allow,
         .seed = 1,
         .sample_seed = if (opts.selection == .sample) opts.seed else null,
         .timeout_s = b.ctx.timeout_s,

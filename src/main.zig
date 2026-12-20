@@ -26,6 +26,7 @@ test {
     _ = report;
     _ = scenario;
     _ = @import("state.zig");
+    _ = @import("stubs.zig");
 }
 
 /// Loads `-f FILE`, or `./shellfault.lua` when it exists, and fills in the script from it. Returns null

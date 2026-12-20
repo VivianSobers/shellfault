@@ -8,6 +8,7 @@ const trace = @import("trace.zig");
 const points = @import("points.zig");
 const state = @import("state.zig");
 const scenario_mod = @import("scenario.zig");
+const stubs = @import("stubs.zig");
 
 const preload_bash = @embedFile("preload.bash");
 
@@ -536,6 +537,7 @@ pub fn baseline(gpa: Allocator, io: std.Io, opts: cli.RunOptions, sc: ?*scenario
 
     var base_env = try getSystemEnvMap(gpa);
     errdefer base_env.deinit();
+    try stubs.setup(gpa, opts.allow, &base_env);
 
     const ignores = try state.ignoreList(gpa, sc);
     errdefer gpa.free(ignores);

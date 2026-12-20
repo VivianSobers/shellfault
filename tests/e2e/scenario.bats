@@ -105,3 +105,19 @@ LUA
   [[ "$output" == *"RERUN: second run changed the workspace"* ]]
   [[ "$output" == *"probe:count"* ]]
 }
+
+@test "curl is journaled, not run, unless allowed" {
+  local bin="${BATS_TEST_TMPDIR}/bin"
+  mkdir -p "$bin"
+  printf '#!/bin/sh\necho real >> "%s/real"\n' "$BATS_TEST_TMPDIR" > "$bin/curl"
+  chmod +x "$bin/curl"
+  mkscript "t.sh" 'curl -fsS https://example.com/x -o x; echo ok > state'
+  PATH="$bin:$PATH" run sf run --mode crash --keep --out "${BATS_TEST_TMPDIR}/out" "${BATS_TEST_TMPDIR}/t.sh"
+  [ "$status" -eq 0 ]
+  [ ! -e "$BATS_TEST_TMPDIR/real" ]
+  local logs=("${BATS_TEST_TMPDIR}"/out/session-*/runs/ref1/ctl/effects.log)
+  grep -q $'^curl\t-fsS https://example.com/x -o x\t' "${logs[0]}"
+
+  PATH="$bin:$PATH" run sf run --mode crash --allow curl --out "${BATS_TEST_TMPDIR}/out2" "${BATS_TEST_TMPDIR}/t.sh"
+  [ -e "$BATS_TEST_TMPDIR/real" ]
+}
