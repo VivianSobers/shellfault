@@ -175,6 +175,32 @@ fn buildManifest(gpa: Allocator, io: std.Io, ref: Reference, ws: []const u8, ctl
     return state.capture(gpa, io, ref.ctx.state, ws, &.{}, &env, ctl);
 }
 
+/// Whether an effect the scenario marks `once` was recorded more than once across both runs of a trial.
+fn onceRepeated(gpa: Allocator, io: std.Io, sc: *scenario.Scenario, faulted_ctl: []const u8, recovery_ctl: []const u8) !bool {
+    if (sc.once.len == 0) return false;
+    var text: std.ArrayList(u8) = .empty;
+    defer text.deinit(gpa);
+    for ([_][]const u8{ faulted_ctl, recovery_ctl }) |ctl| {
+        const path = try std.Io.Dir.path.join(gpa, &.{ ctl, "effects.log" });
+        defer gpa.free(path);
+        const part = std.Io.Dir.cwd().readFileAlloc(io, path, gpa, .limited(64 * 1024 * 1024)) catch continue;
+        defer gpa.free(part);
+        try text.appendSlice(gpa, part);
+        if (part.len > 0 and part[part.len - 1] != '\n') try text.append(gpa, '\n');
+    }
+    const effects = try stubs.parseJournal(gpa, text.items);
+    defer gpa.free(effects);
+    for (sc.once) |entry| {
+        var n: usize = 0;
+        for (effects) |e| {
+            if (!std.mem.eql(u8, e.cmd, entry.cmd)) continue;
+            if (try sc.findPattern(e.args, entry.match)) n += 1;
+        }
+        if (n > 1) return true;
+    }
+    return false;
+}
+
 /// Runs the trial named `name` (its directory under session/runs) with `fault` armed.
 pub fn run(gpa: Allocator, io: std.Io, ref: Reference, name: []const u8, fault: Fault, opts: Options) !Outcome {
     const created = try workspace.create(gpa, io, ref.ctx.session_dir, name, ref.ctx.abs_fixture);
@@ -249,6 +275,9 @@ pub fn run(gpa: Allocator, io: std.Io, ref: Reference, name: []const u8, fault: 
     const recovered_changes = try manifest.diff(gpa, ref.manifest, recovered);
     errdefer manifest.freeChanges(gpa, recovered_changes);
 
+    const sc = ref.ctx.scenario;
+    const doubled = if (sc) |x| try onceRepeated(gpa, io, x, created.ctl, recovery_ctl) else false;
+
     const v = verdict.classify(.{
         .mode = fault,
         .faulted_exit = faulted.exit,
@@ -259,6 +288,7 @@ pub fn run(gpa: Allocator, io: std.Io, ref: Reference, name: []const u8, fault: 
         .recovery_timed_out = if (recovery) |r| r.timed_out else false,
         .recovered_changes = recovered_changes.len,
         .faulted_changes = if (faulted_changes) |c| c.len else 0,
+        .doubled = doubled,
     });
 
     return Outcome{

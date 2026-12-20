@@ -5,6 +5,7 @@
 
 setup() {
   load '../helpers.bash'
+  CORPUS_DIR="${BATS_TEST_DIRNAME}/../corpus"
   SC="${BATS_TEST_TMPDIR}/sc"
   mkdir -p "$SC"
 }
@@ -120,4 +121,13 @@ LUA
 
   PATH="$bin:$PATH" run sf run --mode crash --allow curl --out "${BATS_TEST_TMPDIR}/out2" "${BATS_TEST_TMPDIR}/t.sh"
   [ -e "$BATS_TEST_TMPDIR/real" ]
+}
+
+@test "useradd twice: a killed run cannot be finished, and checking for the account first passes" {
+  run sf run -f "${CORPUS_DIR}/useradd-twice/shellfault.lua" --mode crash --out "${BATS_TEST_TMPDIR}/out" "${CORPUS_DIR}/useradd-twice/buggy.sh"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"STUCK    crash KILL"*"mkdir -p data"* ]]
+  run sf run -f "${CORPUS_DIR}/useradd-twice/shellfault.lua" --out "${BATS_TEST_TMPDIR}/out" "${CORPUS_DIR}/useradd-twice/fixed.sh"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"findings: 0"* ]]
 }

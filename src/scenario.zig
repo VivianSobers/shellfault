@@ -1,5 +1,6 @@
-//! Lua scenarios: a `shellfault.lua` file that returns a table describing how to set up, run and judge a
-//! script. The file runs in a sandboxed Lua state.
+//! Lua scenarios: a `shellfault.lua` file that returns a table describing the fixture, what to ignore or
+//! normalize when comparing states, probes, stubs, effects that must happen once, and hooks that choose
+//! faults and override verdicts. The file runs in a sandboxed Lua state.
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 const testing = std.testing;
@@ -13,6 +14,12 @@ pub const Stub = struct {
     status: ?u8 = null,
     /// Absolute path of a Bash file that defines the command as a function.
     bash: ?[]const u8 = null,
+};
+
+/// A `once` entry: a command and a Lua pattern matched against its arguments.
+pub const Effect = struct {
+    cmd: []const u8,
+    match: []const u8,
 };
 
 pub const Probe = struct {
@@ -34,7 +41,7 @@ pub const Fixture = union(enum) {
 };
 
 pub const allowed_keys = [_][:0]const u8{
-    "script", "args", "fixture", "ignore", "normalize", "probes", "stubs",
+    "script", "args", "fixture", "ignore", "normalize", "probes", "stubs", "once",
 };
 
 pub var err_msg: []const u8 = "";
@@ -256,6 +263,7 @@ pub const Scenario = struct {
     normalize: []const Normalizer = &.{},
     probes: []const Probe = &.{},
     stubs: []const Stub = &.{},
+    once: []const Effect = &.{},
 
     pub fn deinit(self: *Scenario, gpa: Allocator) void {
         c.lua_close(self.l);
@@ -315,6 +323,31 @@ pub const Scenario = struct {
         }
         return null;
     }
+
+    /// string.find(text, pattern) with Lua patterns, as `once` entries use them.
+    pub fn findPattern(self: *Scenario, text: []const u8, pattern: []const u8) !bool {
+        const l = self.l;
+        _ = c.lua_getglobal(l, "string");
+        _ = c.lua_getfield(l, -1, "find");
+        _ = c.lua_pushlstring(l, text.ptr, text.len);
+        _ = c.lua_pushlstring(l, pattern.ptr, pattern.len);
+        if (c.lua_pcallk(l, 2, 1, 0, 0, null) != c.LUA_OK) {
+            const e = failFromLua(l, "pattern");
+            c.lua_settop(l, -2);
+            return e;
+        }
+        const found = c.lua_type(l, -1) != c.LUA_TNIL;
+        c.lua_settop(l, -3);
+        return found;
+    }
+
+    pub fn matchesEffect(self: *Scenario, entries: []const Effect, cmd: []const u8, args: []const u8) !bool {
+        for (entries) |e| {
+            if (!std.mem.eql(u8, e.cmd, cmd)) continue;
+            if (try self.findPattern(args, e.match)) return true;
+        }
+        return false;
+    }
 };
 
 fn checkType(l: *c.lua_State, key: []const u8, want: c_int, what: []const u8) !void {
@@ -333,6 +366,29 @@ fn stringList(s: *Scenario, key: []const u8) ![]const []const u8 {
             return fail("scenario key \"{s}\" must be a list of strings", .{key});
         }
         o.* = try s.str(-1);
+        c.lua_settop(l, -2);
+    }
+    return out;
+}
+
+fn effectList(s: *Scenario, key: []const u8) ![]const Effect {
+    const l = s.l;
+    try checkType(l, key, c.LUA_TTABLE, "a list of { cmd = ..., match = ... } tables");
+    const n: usize = @intCast(c.lua_rawlen(l, -1));
+    const out = try s.arena.allocator().alloc(Effect, n);
+    for (out, 1..) |*o, i| {
+        _ = c.lua_rawgeti(l, -1, @intCast(i));
+        defer c.lua_settop(l, -2);
+        if (c.lua_type(l, -1) != c.LUA_TTABLE) return fail("entries of \"{s}\" must be tables", .{key});
+        _ = c.lua_getfield(l, -1, "cmd");
+        if (c.lua_type(l, -1) != c.LUA_TSTRING) {
+            c.lua_settop(l, -2);
+            return fail("entries of \"{s}\" need cmd", .{key});
+        }
+        o.cmd = try s.str(-1);
+        c.lua_settop(l, -2);
+        _ = c.lua_getfield(l, -1, "match");
+        o.match = if (c.lua_type(l, -1) == c.LUA_TSTRING) try s.str(-1) else "";
         c.lua_settop(l, -2);
     }
     return out;
@@ -481,6 +537,8 @@ fn readKey(s: *Scenario, comptime key: []const u8) !void {
             }
         }.lt);
         s.stubs = try list.toOwnedSlice(a);
+    } else if (comptime std.mem.eql(u8, key, "once")) {
+        s.once = try effectList(s, key);
     }
 }
 
@@ -550,6 +608,7 @@ test "scenario values are read" {
         \\  normalize = { ["etc/app.conf"] = function(t) return (t:gsub("generated=[^\n]*", "generated=X")) end },
         \\  probes = { db = "cat db.txt" },
         \\  stubs = { curl = { stdout = "ok\n" }, useradd = { bash = "stubs/useradd.bash" } },
+        \\  once = { { cmd = "curl", match = "-X POST" } },
         \\}
     );
     const p = try tmpPath(gpa, io, &tmp, "s.lua");
@@ -567,6 +626,8 @@ test "scenario values are read" {
     defer gpa.free(n);
     try testing.expectEqualStrings("a\ngenerated=X\n", n);
     try testing.expect((try s.normalizeText(gpa, "other", "x")) == null);
+    try testing.expect(try s.matchesEffect(s.once, "curl", "-X POST https://x"));
+    try testing.expect(!try s.matchesEffect(s.once, "curl", "https://x"));
 }
 
 test "fixture paths cannot escape" {
