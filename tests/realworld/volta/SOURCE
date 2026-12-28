@@ -1,0 +1,6 @@
+url: https://github.com/volta-cli/volta/blob/5eedd5fb2f682baceb47a242289111fcd79435a5/dev/unix/volta-install.sh
+raw: https://raw.githubusercontent.com/volta-cli/volta/5eedd5fb2f682baceb47a242289111fcd79435a5/dev/unix/volta-install.sh
+commit: 5eedd5fb2f682baceb47a242289111fcd79435a5
+file: volta-install.sh
+sha256: fbdc4b8cb33fb6d19e5f07b22423265943d34e7e5c3d5a1efcecc9621854f9cb
+license: BSD-2-Clause

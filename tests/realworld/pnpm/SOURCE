@@ -1,0 +1,6 @@
+url: https://github.com/pnpm/get/blob/03bd13d9583430df07092e0d7090dbfb43150a02/install.sh
+raw: https://raw.githubusercontent.com/pnpm/get/03bd13d9583430df07092e0d7090dbfb43150a02/install.sh
+commit: 03bd13d9583430df07092e0d7090dbfb43150a02
+file: install.sh
+sha256: 853da9b9fadf7304e1dfa00a2d642f6311581c4a577fa7885e599c27efd18625
+license: none published; the script is fetched, not copied (fetch.bash)

@@ -1,0 +1,6 @@
+url: https://github.com/JuliaLang/juliaup/blob/528d252fb1895603c42a482259c0d5869ffbc129/deploy/shellscript/juliaup-init.sh
+raw: https://raw.githubusercontent.com/JuliaLang/juliaup/528d252fb1895603c42a482259c0d5869ffbc129/deploy/shellscript/juliaup-init.sh
+commit: 528d252fb1895603c42a482259c0d5869ffbc129
+file: juliaup-init.sh
+sha256: 4028e119175608bf1b3ee76c04895889c9cc3c0fcbf87b5b807f1b667888421e
+license: MIT

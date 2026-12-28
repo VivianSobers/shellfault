@@ -1,0 +1,6 @@
+url: https://github.com/pyenv/pyenv-installer/blob/bdd89156f0e591558ca901c5984387dd993157f9/bin/pyenv-installer
+raw: https://raw.githubusercontent.com/pyenv/pyenv-installer/bdd89156f0e591558ca901c5984387dd993157f9/bin/pyenv-installer
+commit: bdd89156f0e591558ca901c5984387dd993157f9
+file: pyenv-installer
+sha256: 2bf587665219d2ed3e262fc2c3d9e6843b48f64435bc489d936f03e68b5f610d
+license: MIT

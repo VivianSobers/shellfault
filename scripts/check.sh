@@ -35,7 +35,12 @@ echo "==> shellcheck"
 shell_files=()
 while IFS= read -r -d '' f; do
   shell_files+=("$f")
-done < <(git ls-files -z -- '*.sh' '*.bash' '*.bats')
+done < <(
+  # tests/realworld holds other projects' scripts as published and fixture stand-ins; only the stand-ins
+  # and helpers written for this repository are checked.
+  git ls-files -z -- '*.sh' '*.bash' '*.bats' ':(exclude)tests/realworld/**'
+  git ls-files -z -- 'tests/realworld/lib/*.bash' 'tests/realworld/*/fetch.bash'
+)
 
 if [ ${#shell_files[@]} -eq 0 ]; then
   echo "FAIL: shellcheck: no tracked shell files found" >&2

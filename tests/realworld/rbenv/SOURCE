@@ -1,0 +1,6 @@
+url: https://github.com/rbenv/rbenv-installer/blob/a5350919f70fd398f327b2efcd072500ab7f29ce/bin/rbenv-installer
+raw: https://raw.githubusercontent.com/rbenv/rbenv-installer/a5350919f70fd398f327b2efcd072500ab7f29ce/bin/rbenv-installer
+commit: a5350919f70fd398f327b2efcd072500ab7f29ce
+file: rbenv-installer
+sha256: 9a1f19c4564cc8954bca75640d320fcc98cf40187d73531156629edd36606f2f
+license: CC0-1.0
