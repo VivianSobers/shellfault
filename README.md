@@ -17,6 +17,24 @@ its own copy of the starting directory with `HOME` and `TMPDIR` pointing inside 
 whole process group, so no trial leaves processes behind. Commands that act outside that directory, like
 `curl`, `ssh` or `useradd`, are replaced by stubs that record each call instead of making it.
 
+## What it found
+
+Run on ten install scripts from the projects' own repositories (pinned in `tests/realworld/`, recorded in
+`docs/findings/`, with the network off and every download answered by a fixture), shellfault found four
+that do not recover. Each was replayed and reproduced by hand without shellfault. None has been reported
+upstream yet; the drafts are in each project's `report.md`.
+
+| Project | Script | Verdict | Effect | Upstream |
+| --- | --- | --- | --- | --- |
+| rbenv | `bin/rbenv-installer` | STUCK | after one network error during the first install, every re-run fails with `remote origin already exists` | not yet reported |
+| Oh My Zsh | `tools/install.sh` | STUCK | an interrupted install refuses to run again; stopped after `~/.zshrc` is moved aside, it leaves no `~/.zshrc` | not yet reported |
+| Volta | `dev/unix/volta-install.sh` | SILENT, DRIFT | exits 0 when the download or extraction fails; a re-run after a stop before `volta setup` never configures the profile | not yet reported |
+| pyenv | `bin/pyenv-installer` | STUCK | a stop or failed clone after `~/.pyenv` exists leaves it without plugins, and re-runs refuse until it is deleted | not yet reported |
+
+nvm, rustup, deno, chezmoi, juliaup and pnpm had no findings (each `session.md` notes the trials a
+scenario accepts or that could not be compared). The targets and how they were chosen are in
+`docs/findings/targets.md`.
+
 ## Install
 
 shellfault is one static binary per platform: Linux (x86_64, aarch64, musl) and macOS (x86_64, arm64).

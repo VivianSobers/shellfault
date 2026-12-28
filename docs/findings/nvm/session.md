@@ -29,3 +29,6 @@ findings: 0
 ```
 
 `trials.tsv` lists every trial; `session.tsv` is the full session record.
+
+The scenario's `check` accepts one difference: a crash between `git init` and `git remote add origin`
+makes the next run name the remote `nvm-origin`, which nvm works with.
