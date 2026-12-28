@@ -99,6 +99,24 @@ run_script() {
   done
 }
 
+@test "an assignment from a command substitution records only the inner command" {
+  local script="$BATS_TEST_TMPDIR/script.sh"
+  # shellcheck disable=SC2016 # the target script is written in single quotes on purpose
+  mkscript "$script" \
+    'found=$(command -v ls)' \
+    'stamp=$(date -u +%Y) other=`uname -s`'
+
+  for bash_bin in $(get_bashes); do
+    rm -f "$TEST_CTL/trace.log"
+    run_script "$bash_bin" "$script"
+    grep -q $'^X\t2/[0-9]*\tdate$' "$TEST_CTL/trace.log"
+    grep -q $'^X\t2/[0-9]*\tuname$' "$TEST_CTL/trace.log"
+    # The outer assignments run no command of their own, and `command -v` is a lookup, not a call.
+    ! grep -q -E $'^X\t[12]\t' "$TEST_CTL/trace.log"
+    ! grep -q -E $'\t-v$' "$TEST_CTL/trace.log"
+  done
+}
+
 @test "newline and tab in command are escaped" {
   local script="$BATS_TEST_TMPDIR/script.sh"
   printf 'echo "line1\nline2\ttab\\back" >/dev/null\n' > "$script"

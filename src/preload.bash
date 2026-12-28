@@ -440,7 +440,11 @@ __sf_trap() {
   done
   local __sf_word="" || :
   while [ -n "$__sf_rem" ]; do
-    if [[ "$__sf_rem" =~ ^[a-zA-Z_][a-zA-Z0-9_]*=\"[^\"]*\"(.*)$ ]]; then
+    # A value made by a command substitution can hold spaces without quotes. Its commands are boundaries
+    # of their own, so there is no command word to find here.
+    if [[ "$__sf_rem" =~ ^[a-zA-Z_][a-zA-Z0-9_]*=[^[:space:]]*(\$\(|\`) ]]; then
+      break
+    elif [[ "$__sf_rem" =~ ^[a-zA-Z_][a-zA-Z0-9_]*=\"[^\"]*\"(.*)$ ]]; then
       __sf_rem="${BASH_REMATCH[1]}" || :
     elif [[ "$__sf_rem" =~ ^[a-zA-Z_][a-zA-Z0-9_]*=\'[^\']*\'(.*)$ ]]; then
       __sf_rem="${BASH_REMATCH[1]}" || :
