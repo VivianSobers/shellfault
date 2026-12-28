@@ -1,0 +1,237 @@
+{
+  "shellfault_version": "0.2.0",
+  "git_commit": "e149734",
+  "bash_path": "/usr/bin/bash",
+  "bash_version": "5.2.21(1)-release",
+  "os": "Linux",
+  "kernel": "6.18.44-fc-v5796",
+  "machine": "x86_64",
+  "scenario_sha256": "730806975b929f16ccb6e0c1731a55af5c85dbbb13ba42186b8b4d650f26ffae",
+  "scenario": "/home/sfuser/shellfault/tests/realworld/pyenv/shellfault.lua",
+  "allow": [],
+  "contain": "unshare",
+  "image": null,
+  "number": 21,
+  "mode": "crash",
+  "verdict": "STUCK",
+  "signal": "KILL",
+  "failure": null,
+  "boundary_id": "29",
+  "file": "/home/sfuser/shellfault/tests/realworld/pyenv/pyenv-installer",
+  "line": 42,
+  "functions": "checkout",
+  "command": "git -c advice.detachedHead=0 -c core.autocrlf=false -c core.symlinks=true clone --branch \"$3\" --depth 1 \"$1\" \"$2\"",
+  "faulted_exit": "signal 9",
+  "recovery_exit": "exit 1",
+  "script": "/home/sfuser/shellfault/tests/realworld/pyenv/pyenv-installer",
+  "args": [],
+  "fixture": "/home/sfuser/shellfault/tests/realworld/pyenv/fixture",
+  "seed": 1,
+  "sample_seed": null,
+  "timeout_s": 60,
+  "grace_ms": 2000,
+  "changes": [
+    {
+      "what": "removed",
+      "path": ".sf-home/.pyenv/plugins/pyenv-virtualenv"
+    },
+    {
+      "what": "removed",
+      "path": ".sf-home/.pyenv/plugins/pyenv-virtualenv/.git"
+    },
+    {
+      "what": "removed",
+      "path": ".sf-home/.pyenv/plugins/pyenv-virtualenv/.git/HEAD"
+    },
+    {
+      "what": "removed",
+      "path": ".sf-home/.pyenv/plugins/pyenv-virtualenv/.git/branches"
+    },
+    {
+      "what": "removed",
+      "path": ".sf-home/.pyenv/plugins/pyenv-virtualenv/.git/config"
+    },
+    {
+      "what": "removed",
+      "path": ".sf-home/.pyenv/plugins/pyenv-virtualenv/.git/description"
+    },
+    {
+      "what": "removed",
+      "path": ".sf-home/.pyenv/plugins/pyenv-virtualenv/.git/hooks"
+    },
+    {
+      "what": "removed",
+      "path": ".sf-home/.pyenv/plugins/pyenv-virtualenv/.git/hooks/applypatch-msg.sample"
+    },
+    {
+      "what": "removed",
+      "path": ".sf-home/.pyenv/plugins/pyenv-virtualenv/.git/hooks/commit-msg.sample"
+    },
+    {
+      "what": "removed",
+      "path": ".sf-home/.pyenv/plugins/pyenv-virtualenv/.git/hooks/fsmonitor-watchman.sample"
+    },
+    {
+      "what": "removed",
+      "path": ".sf-home/.pyenv/plugins/pyenv-virtualenv/.git/hooks/post-update.sample"
+    },
+    {
+      "what": "removed",
+      "path": ".sf-home/.pyenv/plugins/pyenv-virtualenv/.git/hooks/pre-applypatch.sample"
+    },
+    {
+      "what": "removed",
+      "path": ".sf-home/.pyenv/plugins/pyenv-virtualenv/.git/hooks/pre-commit.sample"
+    },
+    {
+      "what": "removed",
+      "path": ".sf-home/.pyenv/plugins/pyenv-virtualenv/.git/hooks/pre-merge-commit.sample"
+    },
+    {
+      "what": "removed",
+      "path": ".sf-home/.pyenv/plugins/pyenv-virtualenv/.git/hooks/pre-push.sample"
+    },
+    {
+      "what": "removed",
+      "path": ".sf-home/.pyenv/plugins/pyenv-virtualenv/.git/hooks/pre-rebase.sample"
+    },
+    {
+      "what": "removed",
+      "path": ".sf-home/.pyenv/plugins/pyenv-virtualenv/.git/hooks/pre-receive.sample"
+    },
+    {
+      "what": "removed",
+      "path": ".sf-home/.pyenv/plugins/pyenv-virtualenv/.git/hooks/prepare-commit-msg.sample"
+    },
+    {
+      "what": "removed",
+      "path": ".sf-home/.pyenv/plugins/pyenv-virtualenv/.git/hooks/push-to-checkout.sample"
+    },
+    {
+      "what": "removed",
+      "path": ".sf-home/.pyenv/plugins/pyenv-virtualenv/.git/hooks/sendemail-validate.sample"
+    },
+    {
+      "what": "removed",
+      "path": ".sf-home/.pyenv/plugins/pyenv-virtualenv/.git/hooks/update.sample"
+    },
+    {
+      "what": "removed",
+      "path": ".sf-home/.pyenv/plugins/pyenv-virtualenv/.git/info"
+    },
+    {
+      "what": "removed",
+      "path": ".sf-home/.pyenv/plugins/pyenv-virtualenv/.git/info/exclude"
+    },
+    {
+      "what": "removed",
+      "path": ".sf-home/.pyenv/plugins/pyenv-virtualenv/.git/objects"
+    },
+    {
+      "what": "removed",
+      "path": ".sf-home/.pyenv/plugins/pyenv-virtualenv/.git/objects/info"
+    },
+    {
+      "what": "removed",
+      "path": ".sf-home/.pyenv/plugins/pyenv-virtualenv/.git/objects/pack"
+    },
+    {
+      "what": "removed",
+      "path": ".sf-home/.pyenv/plugins/pyenv-virtualenv/.git/objects/pack/pack-9579b9045af4ac2c185ccf52af1d8310d31143ea.idx"
+    },
+    {
+      "what": "removed",
+      "path": ".sf-home/.pyenv/plugins/pyenv-virtualenv/.git/objects/pack/pack-9579b9045af4ac2c185ccf52af1d8310d31143ea.pack"
+    },
+    {
+      "what": "removed",
+      "path": ".sf-home/.pyenv/plugins/pyenv-virtualenv/.git/objects/pack/pack-9579b9045af4ac2c185ccf52af1d8310d31143ea.rev"
+    },
+    {
+      "what": "removed",
+      "path": ".sf-home/.pyenv/plugins/pyenv-virtualenv/.git/packed-refs"
+    },
+    {
+      "what": "removed",
+      "path": ".sf-home/.pyenv/plugins/pyenv-virtualenv/.git/refs"
+    },
+    {
+      "what": "removed",
+      "path": ".sf-home/.pyenv/plugins/pyenv-virtualenv/.git/refs/heads"
+    },
+    {
+      "what": "removed",
+      "path": ".sf-home/.pyenv/plugins/pyenv-virtualenv/.git/refs/heads/master"
+    },
+    {
+      "what": "removed",
+      "path": ".sf-home/.pyenv/plugins/pyenv-virtualenv/.git/refs/remotes"
+    },
+    {
+      "what": "removed",
+      "path": ".sf-home/.pyenv/plugins/pyenv-virtualenv/.git/refs/remotes/origin"
+    },
+    {
+      "what": "removed",
+      "path": ".sf-home/.pyenv/plugins/pyenv-virtualenv/.git/refs/remotes/origin/HEAD"
+    },
+    {
+      "what": "removed",
+      "path": ".sf-home/.pyenv/plugins/pyenv-virtualenv/.git/refs/tags"
+    },
+    {
+      "what": "removed",
+      "path": ".sf-home/.pyenv/plugins/pyenv-virtualenv/.git/shallow"
+    },
+    {
+      "what": "removed",
+      "path": ".sf-home/.pyenv/plugins/pyenv-virtualenv/bin"
+    },
+    {
+      "what": "removed",
+      "path": ".sf-home/.pyenv/plugins/pyenv-virtualenv/bin/pyenv-virtualenv"
+    }
+  ],
+  "environment": [
+    {
+      "name": "HOME",
+      "value": "/home/sfuser"
+    },
+    {
+      "name": "LANG",
+      "value": "C.UTF-8"
+    },
+    {
+      "name": "OLDPWD",
+      "value": "/home/user/shellfault"
+    },
+    {
+      "name": "PATH",
+      "value": "/usr/local/bin:/usr/bin:/bin"
+    },
+    {
+      "name": "PWD",
+      "value": "/home/sfuser/shellfault/tests/realworld/pyenv"
+    },
+    {
+      "name": "SF_STUBS",
+      "value": "curl wget ssh scp sftp rsync:remote systemctl service launchctl apt-get apt dpkg dnf yum rpm zypper pacman apk brew port snap flatpak docker podman kubectl helm useradd userdel usermod groupadd groupdel passwd chpasswd crontab sudo su doas mount umount reboot shutdown halt poweroff npm:publish twine:upload gem:push cargo:publish git"
+    },
+    {
+      "name": "SF_STUBS_DIR",
+      "value": "/home/sfuser/out/pyenv/session-20261228T113405Z/stubs"
+    },
+    {
+      "name": "SHLVL",
+      "value": "0"
+    },
+    {
+      "name": "USER",
+      "value": "sfuser"
+    },
+    {
+      "name": "_",
+      "value": "/home/sfuser/sf"
+    }
+  ]
+}

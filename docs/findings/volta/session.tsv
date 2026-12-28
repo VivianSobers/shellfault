@@ -1,0 +1,12 @@
+meta	script	/home/sfuser/shellfault/tests/realworld/volta/volta-install.sh
+meta	version	0.2.0
+meta	contain	unshare
+line	contain: unshare (not covered: /dev, /home, /mnt, /opt, /proc, /run, /sys)
+line	baseline ok: 105 crash points, 6 external commands
+rows	crash
+line	crash: 106 trials: 98 PASS, 8 DRIFT
+line	skipped: 17 boundaries not first or last on their line, 0 ambiguous
+rows	fail
+line	fail (before): 8 trials: 2 PASS, 6 SILENT
+line	skipped: 0 calls not first or last of their command on their line, 2 ambiguous
+line	findings: 14 (cases in /home/sfuser/out/volta/session-20261228T113419Z/cases)

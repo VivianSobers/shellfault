@@ -1,0 +1,9 @@
+meta	script	/home/sfuser/shellfault/tests/realworld/rbenv/rbenv-installer
+meta	version	0.2.0
+meta	contain	unshare
+line	contain: unshare (not covered: /dev, /home, /mnt, /opt, /proc, /run, /sys)
+line	baseline ok: 39 crash points, 5 external commands
+rows	fail
+line	fail (after): 10 trials: 9 PASS, 1 STUCK
+line	skipped: 0 calls not first or last of their command on their line, 2 ambiguous
+line	findings: 1 (cases in /home/sfuser/out/rbenv/session-20261228T113915Z/cases)

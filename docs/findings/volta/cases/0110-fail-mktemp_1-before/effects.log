@@ -1,0 +1,6 @@
+# faulted run
+curl	--silent https://volta.sh/latest-version	/home/sfuser/out/volta/session-20261228T113419Z/runs/trial-0110/ws	-
+curl	--progress-bar --show-error --location --fail https://github.com/volta-cli/volta/releases/download/v2.0.2/volta-2.0.2-linux.tar.gz --output /volta-2.0.2-linux.tar.gz --write-out /volta-2.0.2-linux.tar.gz	/home/sfuser/out/volta/session-20261228T113419Z/runs/trial-0110/ws	-
+# recovery run
+curl	--silent https://volta.sh/latest-version	/home/sfuser/out/volta/session-20261228T113419Z/runs/trial-0110/ws	-
+curl	--progress-bar --show-error --location --fail https://github.com/volta-cli/volta/releases/download/v2.0.2/volta-2.0.2-linux.tar.gz --output /home/sfuser/out/volta/session-20261228T113419Z/runs/trial-0110/ws/.sf-tmp/tmp.hVxgpIcJ57/volta-2.0.2-linux.tar.gz --write-out /home/sfuser/out/volta/session-20261228T113419Z/runs/trial-0110/ws/.sf-tmp/tmp.hVxgpIcJ57/volta-2.0.2-linux.tar.gz	/home/sfuser/out/volta/session-20261228T113419Z/runs/trial-0110/ws	-

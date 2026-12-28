@@ -1,0 +1,5 @@
+--- stdout
+Installing rbenv with git...
+Reinitialized existing Git repository in /home/sfuser/out/rbenv/session-20261228T113916Z/runs/trial-0014/ws/.sf-home/.rbenv/.git/
+--- stderr
+error: remote origin already exists.

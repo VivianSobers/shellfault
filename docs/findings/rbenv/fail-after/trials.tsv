@@ -1,0 +1,10 @@
+1	fail	PASS	head#1	5/2	rbenv-installer:14	head -1	
+2	fail	PASS	mkdir#1	9	rbenv-installer:41	mkdir -p ~/.rbenv	
+3	fail	PASS	git#1	11	rbenv-installer:43	git init	
+4	fail	STUCK	git#2	12	rbenv-installer:44	git remote add -f -t master origin https://github.com/rbenv/rbenv.git	
+5	fail	PASS	git#3	13	rbenv-installer:45	git checkout -b master origin/master	
+6	fail	PASS	head#2	16/2	rbenv-installer:51	head -1	
+7	fail	PASS	mkdir#2	21	rbenv-installer:73	mkdir -p "${rbenv_root}/plugins"	
+8	fail	PASS	git#4	22	rbenv-installer:74	git clone https://github.com/rbenv/ruby-build.git "${rbenv_root}/plugins/ruby-build"	
+9	fail	PASS	mkdir#3	23	rbenv-installer:79	mkdir -p "${rbenv_root}/cache"	
+10	fail	PASS	ps#1	24/1	rbenv-installer:82	ps -p "$PPID" -o 'args=' 2> /dev/null	

@@ -1,0 +1,114 @@
+1	crash	PASS	KILL	1	volta-install.sh:349	return 0 2> /dev/null	
+2	crash	PASS	KILL	2	volta-install.sh:352	version_to_install="latest"	
+3	crash	PASS	KILL	3	volta-install.sh:355	should_run_setup="true"	
+4	crash	PASS	KILL	4	volta-install.sh:358	install_dir="${VOLTA_HOME:-"$HOME/.volta"}"	
+5	crash	PASS	KILL	5	volta-install.sh:361	[ $# -gt 0 ]	
+6	crash	PASS	KILL	6	volta-install.sh:395	install_version "$version_to_install" "$install_dir" "$should_run_setup"	
+7	crash	PASS	KILL	7	volta-install.sh:194	install_version "$version_to_install" "$install_dir" "$should_run_setup"	
+8	crash	PASS	KILL	8	volta-install.sh:195	local version_to_install="$1"	
+9	crash	PASS	KILL	9	volta-install.sh:196	local install_dir="$2"	
+10	crash	PASS	KILL	10	volta-install.sh:197	local should_run_setup="$3"	
+11	crash	PASS	KILL	11	volta-install.sh:199	volta_home_is_ok	
+12	crash	PASS	KILL	12	volta-install.sh:75	volta_home_is_ok	
+13	crash	PASS	KILL	13	volta-install.sh:76	[ -n "${VOLTA_HOME-}" ]	
+14	crash	PASS	KILL	14	volta-install.sh:81	return 0	
+15	crash	PASS	KILL	15	volta-install.sh:203	case "$version_to_install" in 	
+16	crash	PASS	KILL	16	volta-install.sh:205	local latest_version="$(get_latest_release)"	
+17	crash	PASS	KILL	16/1	volta-install.sh:205	get_latest_release	
+18	crash	PASS	KILL	16/2	volta-install.sh:9	get_latest_release	
+19	crash	PASS	KILL	16/3	volta-install.sh:10	curl --silent "https://volta.sh/latest-version"	
+20	crash	PASS	KILL	17	volta-install.sh:206	info 'Installing' "latest version of Volta ($latest_version)"	
+21	crash	PASS	KILL	18	volta-install.sh:47	info 'Installing' "latest version of Volta ($latest_version)"	
+22	crash	PASS	KILL	19	volta-install.sh:48	local action="$1"	
+23	crash	PASS	KILL	20	volta-install.sh:49	local details="$2"	
+24	crash	PASS	KILL	21	volta-install.sh:50	command printf '\\033[1;32m%12s\\033[0m %s\\n' "$action" "$details" 1>&2	
+25	crash	PASS	KILL	22	volta-install.sh:207	install_release "$latest_version" "$install_dir"	
+26	crash	PASS	KILL	23	volta-install.sh:254	install_release "$latest_version" "$install_dir"	
+27	crash	PASS	KILL	24	volta-install.sh:255	local version="$1"	
+28	crash	PASS	KILL	25	volta-install.sh:256	local install_dir="$2"	
+29	crash	PASS	KILL	26	volta-install.sh:257	local is_dev_install="false"	
+30	crash	PASS	KILL	27	volta-install.sh:259	info 'Checking' "for existing Volta installation"	
+31	crash	PASS	KILL	32	volta-install.sh:260	upgrade_is_ok "$version" "$install_dir" "$is_dev_install"	
+32	crash	PASS	KILL	33	volta-install.sh:85	upgrade_is_ok "$version" "$install_dir" "$is_dev_install"	
+33	crash	PASS	KILL	34	volta-install.sh:86	local will_install_version="$1"	
+34	crash	PASS	KILL	35	volta-install.sh:87	local install_dir="$2"	
+35	crash	PASS	KILL	36	volta-install.sh:88	local is_dev_install="$3"	
+36	crash	PASS	KILL	37	volta-install.sh:91	local volta_bin="$install_dir/volta"	
+37	crash	PASS	KILL	38	volta-install.sh:92	[ ! -x "$volta_bin" ]	
+38	crash	PASS	KILL	39	volta-install.sh:93	volta_bin="$install_dir/bin/volta"	
+39	crash	PASS	KILL	40	volta-install.sh:97	[[ "$will_install_version" =~ ^([0-9]+\\.[0-9]+) ]]	
+40	crash	PASS	KILL	41	volta-install.sh:98	local major_minor="${BASH_REMATCH[1]}"	
+41	crash	PASS	KILL	42	volta-install.sh:99	case "$major_minor" in 	
+42	crash	PASS	KILL	43	volta-install.sh:110	[[ -n "$install_dir" && -x "$volta_bin" ]]	
+43	crash	PASS	KILL	44	volta-install.sh:120	return 0	
+44	crash	PASS	KILL	45	volta-install.sh:262	download_archive="$(download_release "$version"; exit "$?")"	
+45	crash	PASS	KILL	45/2	volta-install.sh:319	download_release "$version"	
+46	crash	PASS	KILL	45/3	volta-install.sh:320	local version="$1"	
+47	crash	PASS	KILL	45/4	volta-install.sh:322	local uname_str="$(uname -s)"	
+48	crash	PASS	KILL	45/4/1	volta-install.sh:322	uname -s	
+49	crash	PASS	KILL	45/5	volta-install.sh:323	local os_info	
+50	crash	PASS	KILL	45/6	volta-install.sh:324	os_info="$(parse_os_info "$uname_str")"	
+51	crash	PASS	KILL	45/6/1	volta-install.sh:324	parse_os_info "$uname_str"	
+52	crash	PASS	KILL	45/6/2	volta-install.sh:124	parse_os_info "$uname_str"	
+53	crash	PASS	KILL	45/6/3	volta-install.sh:125	local uname_str="$1"	
+54	crash	PASS	KILL	45/6/4	volta-install.sh:126	local arch="$(uname -m)"	
+55	crash	PASS	KILL	45/6/4/1	volta-install.sh:126	uname -m	
+56	crash	PASS	KILL	45/6/5	volta-install.sh:128	case "$uname_str" in 	
+57	crash	PASS	KILL	45/6/6	volta-install.sh:130	[ "$arch" == "x86_64" ]	
+58	crash	PASS	KILL	45/6/7	volta-install.sh:131	echo "linux"	
+59	crash	PASS	KILL	45/6/8	volta-install.sh:145	return 0	
+60	crash	PASS	KILL	45/7	volta-install.sh:325	[ "$?" != 0 ]	
+61	crash	PASS	KILL	45/8	volta-install.sh:329	local pretty_os_name="$(parse_os_pretty "$uname_str")"	
+62	crash	PASS	KILL	45/8/1	volta-install.sh:329	parse_os_pretty "$uname_str"	
+63	crash	PASS	KILL	45/8/2	volta-install.sh:148	parse_os_pretty "$uname_str"	
+64	crash	PASS	KILL	45/8/3	volta-install.sh:149	local uname_str="$1"	
+65	crash	PASS	KILL	45/8/4	volta-install.sh:151	case "$uname_str" in 	
+66	crash	PASS	KILL	45/8/5	volta-install.sh:153	echo "Linux"	
+67	crash	PASS	KILL	45/9	volta-install.sh:331	info 'Fetching' "archive for $pretty_os_name, version $version"	
+68	crash	PASS	KILL	45/14	volta-install.sh:333	local download_dir="$(mktemp -d)"	
+69	crash	PASS	KILL	45/14/1	volta-install.sh:333	mktemp -d	
+70	crash	PASS	KILL	45/15	volta-install.sh:334	download_release_from_repo "$version" "$os_info" "$download_dir"	
+71	crash	PASS	KILL	45/16	volta-install.sh:17	download_release_from_repo "$version" "$os_info" "$download_dir"	
+72	crash	PASS	KILL	45/17	volta-install.sh:18	local version="$1"	
+73	crash	PASS	KILL	45/18	volta-install.sh:19	local os_info="$2"	
+74	crash	PASS	KILL	45/19	volta-install.sh:20	local tmpdir="$3"	
+75	crash	PASS	KILL	45/20	volta-install.sh:22	local filename="volta-$version-$os_info.tar.gz"	
+76	crash	PASS	KILL	45/21	volta-install.sh:23	local download_file="$tmpdir/$filename"	
+77	crash	PASS	KILL	45/22	volta-install.sh:24	local archive_url="$(release_url)/download/v$version/$filename"	
+78	crash	PASS	KILL	45/22/1	volta-install.sh:24	release_url	
+79	crash	PASS	KILL	45/22/2	volta-install.sh:13	release_url	
+80	crash	PASS	KILL	45/22/3	volta-install.sh:14	echo "https://github.com/volta-cli/volta/releases"	
+81	crash	PASS	KILL	45/23	volta-install.sh:26	curl --progress-bar --show-error --location --fail "$archive_url" --output "$download_file" --write-out "$download_file"	
+82	crash	PASS	KILL	45/24	volta-install.sh:262	exit "$?"	
+83	crash	PASS	KILL	46	volta-install.sh:263	exit_status="$?"	
+84	crash	PASS	KILL	47	volta-install.sh:264	[ "$exit_status" != 0 ]	
+85	crash	PASS	KILL	48	volta-install.sh:270	install_from_file "$download_archive" "$install_dir"	
+86	crash	PASS	KILL	49	volta-install.sh:337	install_from_file "$download_archive" "$install_dir"	
+87	crash	PASS	KILL	50	volta-install.sh:338	local archive="$1"	
+88	crash	PASS	KILL	51	volta-install.sh:339	local install_dir="$2"	
+89	crash	PASS	KILL	52	volta-install.sh:341	create_tree "$install_dir"	
+90	crash	PASS	KILL	53	volta-install.sh:178	create_tree "$install_dir"	
+91	crash	PASS	KILL	54	volta-install.sh:179	local install_dir="$1"	
+92	crash	PASS	KILL	55	volta-install.sh:181	info 'Creating' "directory layout"	
+93	crash	PASS	KILL	60	volta-install.sh:186	mkdir -p "$install_dir"	
+94	crash	PASS	KILL	61	volta-install.sh:186	mkdir -p "$install_dir"/bin	
+95	crash	PASS	KILL	62	volta-install.sh:187	[ "$?" != 0 ]	
+96	crash	PASS	KILL	63	volta-install.sh:343	info 'Extracting' "Volta binaries and launchers"	
+97	crash	PASS	KILL	68	volta-install.sh:345	tar -xf "$archive" -C "$install_dir"/bin	
+98	crash	DRIFT	KILL	69	volta-install.sh:224	[ "$?" == 0 ]	
+99	crash	DRIFT	KILL	70	volta-install.sh:226	[ "$should_run_setup" == "true" ]	
+100	crash	DRIFT	KILL	71	volta-install.sh:227	info 'Finished' "installation. Updating user profile settings."	
+101	crash	DRIFT	KILL	72	volta-install.sh:47	info 'Finished' "installation. Updating user profile settings."	
+102	crash	DRIFT	KILL	73	volta-install.sh:48	local action="$1"	
+103	crash	DRIFT	KILL	74	volta-install.sh:49	local details="$2"	
+104	crash	DRIFT	KILL	75	volta-install.sh:50	command printf '\\033[1;32m%12s\\033[0m %s\\n' "$action" "$details" 1>&2	
+105	crash	DRIFT	KILL	76	volta-install.sh:228	"$install_dir"/bin/volta setup	
+106	crash	PASS	KILL	end			
+107	fail	SILENT	curl#1	16/3	volta-install.sh:10	curl --silent "https://volta.sh/latest-version"	
+108	fail	SILENT	uname#1	45/4/1	volta-install.sh:322	uname -s	
+109	fail	SILENT	uname#2	45/6/4/1	volta-install.sh:126	uname -m	
+110	fail	SILENT	mktemp#1	45/14/1	volta-install.sh:333	mktemp -d	
+111	fail	SILENT	curl#2	45/23	volta-install.sh:26	curl --progress-bar --show-error --location --fail "$archive_url" --output "$download_file" --write-out "$download_file"	
+112	fail	PASS	mkdir#1	60	volta-install.sh:186	mkdir -p "$install_dir"	
+113	fail	PASS	mkdir#2	61	volta-install.sh:186	mkdir -p "$install_dir"/bin	
+114	fail	SILENT	tar#1	68	volta-install.sh:345	tar -xf "$archive" -C "$install_dir"/bin	

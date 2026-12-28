@@ -1,0 +1,5 @@
+--- stdout
+--- stderr
+[1;32m  Installing[0m latest version of Volta (2.0.2)
+[1;32m    Checking[0m for existing Volta installation
+Version 2.0.2 already installed

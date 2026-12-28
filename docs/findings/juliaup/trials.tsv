@@ -1,0 +1,216 @@
+1	crash	PASS	KILL	1	juliaup-init.sh:24	has_local 2> /dev/null	
+2	crash	PASS	KILL	2	juliaup-init.sh:19	has_local 2> /dev/null	
+3	crash	PASS	KILL	3	juliaup-init.sh:21	local _has_local	
+4	crash	PASS	KILL	4	juliaup-init.sh:30	set -u	
+5	crash	PASS	KILL	5	juliaup-init.sh:33	JULIAUP_SERVER="${JULIAUP_SERVER:-https://julialang-s3.julialang.org}"	
+6	crash	PASS	KILL	6	juliaup-init.sh:34	JULIAUP_VERSION="THISISREPLACEDWITHREALVERSIONINGITHUBWORKFLOW"	
+7	crash	PASS	KILL	7	juliaup-init.sh:728	main "$@"	
+8	crash	PASS	KILL	8	juliaup-init.sh:63	main "$@"	
+9	crash	PASS	KILL	9	juliaup-init.sh:64	downloader --check	
+10	crash	PASS	KILL	10	juliaup-init.sh:493	downloader --check	
+11	crash	PASS	KILL	11	juliaup-init.sh:495	is_zsh	
+12	crash	PASS	KILL	12	juliaup-init.sh:26	is_zsh	
+13	crash	PASS	KILL	13	juliaup-init.sh:27	[ -n "${ZSH_VERSION-}" ]	
+14	crash	PASS	KILL	14	juliaup-init.sh:497	local _dld	
+15	crash	PASS	KILL	15	juliaup-init.sh:498	local _ciphersuites	
+16	crash	PASS	KILL	16	juliaup-init.sh:499	local _err	
+17	crash	PASS	KILL	17	juliaup-init.sh:500	local _status	
+18	crash	PASS	KILL	18	juliaup-init.sh:501	local _retry	
+19	crash	PASS	KILL	19	juliaup-init.sh:502	check_cmd curl	
+20	crash	PASS	KILL	20	juliaup-init.sh:469	check_cmd curl	
+21	crash	PASS	KILL	21	juliaup-init.sh:470	command -v "$1" > /dev/null 2>&1	
+22	crash	PASS	KILL	22	juliaup-init.sh:503	_dld=curl	
+23	crash	PASS	KILL	23	juliaup-init.sh:510	[ "$1" = --check ]	
+24	crash	PASS	KILL	24	juliaup-init.sh:511	need_cmd "$_dld"	
+25	crash	PASS	KILL	25	juliaup-init.sh:463	need_cmd "$_dld"	
+26	crash	PASS	KILL	26	juliaup-init.sh:464	check_cmd "$1"	
+27	crash	PASS	KILL	29	juliaup-init.sh:65	need_cmd uname	
+28	crash	PASS	KILL	34	juliaup-init.sh:66	need_cmd mktemp	
+29	crash	PASS	KILL	39	juliaup-init.sh:67	need_cmd chmod	
+30	crash	PASS	KILL	44	juliaup-init.sh:68	need_cmd mkdir	
+31	crash	PASS	KILL	49	juliaup-init.sh:69	need_cmd rm	
+32	crash	PASS	KILL	54	juliaup-init.sh:70	need_cmd rmdir	
+33	crash	PASS	KILL	59	juliaup-init.sh:71	need_cmd ln	
+34	crash	PASS	KILL	64	juliaup-init.sh:72	need_cmd cat	
+35	crash	PASS	KILL	69	juliaup-init.sh:73	need_cmd tty	
+36	crash	PASS	KILL	74	juliaup-init.sh:75	get_architecture	
+37	crash	PASS	KILL	75	juliaup-init.sh:224	get_architecture	
+38	crash	PASS	KILL	76	juliaup-init.sh:225	local _ostype _cputype _bitness _arch _clibtype	
+39	crash	PASS	KILL	77	juliaup-init.sh:226	_ostype="$(uname -s)"	
+40	crash	PASS	KILL	77/1	juliaup-init.sh:226	uname -s	
+41	crash	PASS	KILL	78	juliaup-init.sh:227	_cputype="$(uname -m)"	
+42	crash	PASS	KILL	78/1	juliaup-init.sh:227	uname -m	
+43	crash	PASS	KILL	79	juliaup-init.sh:228	_clibtype="gnu"	
+44	crash	PASS	KILL	80	juliaup-init.sh:230	[ "$_ostype" = Linux ]	
+45	crash	PASS	KILL	81	juliaup-init.sh:231	[ "$(uname -o)" = Android ]	
+46	crash	PASS	KILL	81/1	juliaup-init.sh:231	uname -o	
+47	crash	PASS	KILL	82	juliaup-init.sh:235	_clibtype="musl"	
+48	crash	PASS	KILL	83	juliaup-init.sh:238	[ "$_ostype" = Darwin ]	
+49	crash	PASS	KILL	84	juliaup-init.sh:265	[ "$_ostype" = SunOS ]	
+50	crash	PASS	KILL	85	juliaup-init.sh:283	case "$_ostype" in 	
+51	crash	PASS	KILL	86	juliaup-init.sh:290	check_proc	
+52	crash	PASS	KILL	87	juliaup-init.sh:166	check_proc	
+53	crash	PASS	KILL	88	juliaup-init.sh:169	test -L /proc/self/exe	
+54	crash	PASS	KILL	89	juliaup-init.sh:291	_ostype=unknown-linux-$_clibtype	
+55	crash	PASS	KILL	90	juliaup-init.sh:292	_bitness=$(get_bitness)	
+56	crash	PASS	KILL	90/1	juliaup-init.sh:292	get_bitness	
+57	crash	PASS	KILL	90/2	juliaup-init.sh:174	get_bitness	
+58	crash	PASS	KILL	90/3	juliaup-init.sh:175	need_cmd head	
+59	crash	PASS	KILL	90/4	juliaup-init.sh:463	need_cmd head	
+60	crash	PASS	KILL	90/5	juliaup-init.sh:464	check_cmd "$1"	
+61	crash	PASS	KILL	90/8	juliaup-init.sh:182	local _current_exe_head	
+62	crash	PASS	KILL	90/9	juliaup-init.sh:183	_current_exe_head=$(head -c 5 /proc/self/exe)	
+63	crash	PASS	KILL	90/9/1	juliaup-init.sh:183	head -c 5 /proc/self/exe	
+64	crash	PASS	KILL	90/10	juliaup-init.sh:184	[ "$_current_exe_head" = "$(printf '\\177ELF\\001')" ]	
+65	crash	PASS	KILL	90/10/1	juliaup-init.sh:184	printf '\\177ELF\\001'	
+66	crash	PASS	KILL	90/11	juliaup-init.sh:186	[ "$_current_exe_head" = "$(printf '\\177ELF\\002')" ]	
+67	crash	PASS	KILL	90/11/1	juliaup-init.sh:186	printf '\\177ELF\\002'	
+68	crash	PASS	KILL	90/12	juliaup-init.sh:187	echo 64	
+69	crash	PASS	KILL	91	juliaup-init.sh:325	case "$_cputype" in 	
+70	crash	PASS	KILL	92	juliaup-init.sh:361	_cputype=x86_64	
+71	crash	PASS	KILL	93	juliaup-init.sh:400	[ "${_ostype}" = unknown-linux-gnu ]	
+72	crash	PASS	KILL	94	juliaup-init.sh:442	[ "$_ostype" = "unknown-linux-gnueabihf" ]	
+73	crash	PASS	KILL	95	juliaup-init.sh:449	_arch="${_cputype}-${_ostype}"	
+74	crash	PASS	KILL	96	juliaup-init.sh:451	RETVAL="$_arch"	
+75	crash	PASS	KILL	97	juliaup-init.sh:76	local _arch="$RETVAL"	
+76	crash	PASS	KILL	98	juliaup-init.sh:77	assert_nz "$_arch" "arch"	
+77	crash	PASS	KILL	99	juliaup-init.sh:473	assert_nz "$_arch" "arch"	
+78	crash	PASS	KILL	100	juliaup-init.sh:474	[ -z "$1" ]	
+79	crash	PASS	KILL	101	juliaup-init.sh:79	local _ext=""	
+80	crash	PASS	KILL	102	juliaup-init.sh:80	case "$_arch" in 	
+81	crash	PASS	KILL	103	juliaup-init.sh:86	local _url="${JULIAUP_SERVER}/juliaup/bin/juliainstaller-${JULIAUP_VERSION}-${_arch}${_ext}"	
+82	crash	PASS	KILL	104	juliaup-init.sh:88	local _dir	
+83	crash	PASS	KILL	105	juliaup-init.sh:89	_dir="$(ensure mktemp -d)"	
+84	crash	PASS	KILL	105/1	juliaup-init.sh:89	ensure mktemp -d	
+85	crash	PASS	KILL	105/2	juliaup-init.sh:480	ensure mktemp -d	
+86	crash	PASS	KILL	105/3	juliaup-init.sh:481	"$@"	
+87	crash	PASS	KILL	106	juliaup-init.sh:94	local _file="${_dir}/juliainstaller${_ext}"	
+88	crash	PASS	KILL	107	juliaup-init.sh:96	local _ansi_escapes_are_valid=false	
+89	crash	PASS	KILL	108	juliaup-init.sh:97	[ -t 2 ]	
+90	crash	PASS	KILL	109	juliaup-init.sh:108	local _y=no	
+91	crash	PASS	KILL	110	juliaup-init.sh:109	local need_tty=yes	
+92	crash	PASS	KILL	111	juliaup-init.sh:110	for arg in "$@"	
+93	crash	PASS	KILL	112	juliaup-init.sh:111	case "$arg" in 	
+94	crash	PASS	KILL	113	juliaup-init.sh:113	_y=yes	
+95	crash	PASS	KILL	114	juliaup-init.sh:113	need_tty=no	
+96	crash	PASS	KILL	115	juliaup-init.sh:122	[ "$need_tty" = "yes" ]	
+97	crash	PASS	KILL	116	juliaup-init.sh:128	echo 1>&2	
+98	crash	PASS	KILL	117	juliaup-init.sh:130	$_ansi_escapes_are_valid	
+99	crash	PASS	KILL	118	juliaup-init.sh:133	printf '%s\\n' 'info: downloading installer' 1>&2	
+100	crash	PASS	KILL	119	juliaup-init.sh:137	ensure mkdir -p "$_dir"	
+101	crash	PASS	KILL	122	juliaup-init.sh:138	ensure downloader "$_url" "$_file" "$_arch"	
+102	crash	PASS	KILL	125	juliaup-init.sh:493	"$@"	
+103	crash	PASS	KILL	126	juliaup-init.sh:495	is_zsh	
+104	crash	PASS	KILL	127	juliaup-init.sh:26	is_zsh	
+105	crash	PASS	KILL	128	juliaup-init.sh:27	[ -n "${ZSH_VERSION-}" ]	
+106	crash	PASS	KILL	129	juliaup-init.sh:497	local _dld	
+107	crash	PASS	KILL	130	juliaup-init.sh:498	local _ciphersuites	
+108	crash	PASS	KILL	131	juliaup-init.sh:499	local _err	
+109	crash	PASS	KILL	132	juliaup-init.sh:500	local _status	
+110	crash	PASS	KILL	133	juliaup-init.sh:501	local _retry	
+111	crash	PASS	KILL	134	juliaup-init.sh:502	check_cmd curl	
+112	crash	PASS	KILL	135	juliaup-init.sh:469	check_cmd curl	
+113	crash	PASS	KILL	136	juliaup-init.sh:470	command -v "$1" > /dev/null 2>&1	
+114	crash	PASS	KILL	137	juliaup-init.sh:503	_dld=curl	
+115	crash	PASS	KILL	138	juliaup-init.sh:510	[ "$1" = --check ]	
+116	crash	PASS	KILL	139	juliaup-init.sh:512	[ "$_dld" = curl ]	
+117	crash	PASS	KILL	140	juliaup-init.sh:513	check_curl_for_retry_support	
+118	crash	PASS	KILL	141	juliaup-init.sh:627	check_curl_for_retry_support	
+119	crash	PASS	KILL	142	juliaup-init.sh:628	local _retry_supported=""	
+120	crash	PASS	KILL	143	juliaup-init.sh:630	check_help_for "notspecified" "curl" "--retry"	
+121	crash	PASS	KILL	144	juliaup-init.sh:573	check_help_for "notspecified" "curl" "--retry"	
+122	crash	PASS	KILL	145	juliaup-init.sh:574	local _arch	
+123	crash	PASS	KILL	146	juliaup-init.sh:575	local _cmd	
+124	crash	PASS	KILL	147	juliaup-init.sh:576	local _arg	
+125	crash	PASS	KILL	148	juliaup-init.sh:577	_arch="$1"	
+126	crash	PASS	KILL	149	juliaup-init.sh:578	shift	
+127	crash	PASS	KILL	150	juliaup-init.sh:579	_cmd="$1"	
+128	crash	PASS	KILL	151	juliaup-init.sh:580	shift	
+129	crash	PASS	KILL	152	juliaup-init.sh:582	local _category	
+130	crash	PASS	KILL	153	juliaup-init.sh:583	"$_cmd" --help	
+131	crash	PASS	KILL	155	juliaup-init.sh:586	_category=""	
+132	crash	PASS	KILL	156	juliaup-init.sh:589	case "$_arch" in 	
+133	crash	PASS	KILL	157	juliaup-init.sh:617	for _arg in "$@"	
+134	crash	PASS	KILL	158	juliaup-init.sh:618	"$_cmd" --help "$_category"	
+135	crash	PASS	KILL	160	juliaup-init.sh:623	true	
+136	crash	PASS	KILL	161	juliaup-init.sh:631	_retry_supported="--retry 3"	
+137	crash	PASS	KILL	162	juliaup-init.sh:632	check_help_for "notspecified" "curl" "--continue-at"	
+138	crash	PASS	KILL	179	juliaup-init.sh:619	return 1	
+139	crash	PASS	KILL	180	juliaup-init.sh:638	RETVAL="$_retry_supported"	
+140	crash	PASS	KILL	181	juliaup-init.sh:514	_retry="$RETVAL"	
+141	crash	PASS	KILL	182	juliaup-init.sh:515	get_ciphersuites_for_curl	
+142	crash	PASS	KILL	183	juliaup-init.sh:644	get_ciphersuites_for_curl	
+143	crash	PASS	KILL	184	juliaup-init.sh:645	[ -n "${JULIAUP_TLS_CIPHERSUITES-}" ]	
+144	crash	PASS	KILL	185	juliaup-init.sh:651	local _openssl_syntax="no"	
+145	crash	PASS	KILL	186	juliaup-init.sh:652	local _gnutls_syntax="no"	
+146	crash	PASS	KILL	187	juliaup-init.sh:653	local _backend_supported="yes"	
+147	crash	PASS	KILL	188	juliaup-init.sh:654	curl -V	
+148	crash	PASS	KILL	189	juliaup-init.sh:654	grep -q ' OpenSSL/'	
+149	crash	PASS	KILL	190	juliaup-init.sh:656	curl -V	
+150	crash	PASS	KILL	191	juliaup-init.sh:656	grep -iq ' LibreSSL/'	
+151	crash	PASS	KILL	192	juliaup-init.sh:658	curl -V	
+152	crash	PASS	KILL	193	juliaup-init.sh:658	grep -iq ' BoringSSL/'	
+153	crash	PASS	KILL	194	juliaup-init.sh:660	curl -V	
+154	crash	PASS	KILL	195	juliaup-init.sh:660	grep -iq ' GnuTLS/'	
+155	crash	PASS	KILL	196	juliaup-init.sh:663	_backend_supported="no"	
+156	crash	PASS	KILL	197	juliaup-init.sh:666	local _args_supported="no"	
+157	crash	PASS	KILL	198	juliaup-init.sh:667	[ "$_backend_supported" = "yes" ]	
+158	crash	PASS	KILL	199	juliaup-init.sh:674	local _cs=""	
+159	crash	PASS	KILL	200	juliaup-init.sh:675	[ "$_args_supported" = "yes" ]	
+160	crash	PASS	KILL	201	juliaup-init.sh:683	RETVAL="$_cs"	
+161	crash	PASS	KILL	202	juliaup-init.sh:516	_ciphersuites="$RETVAL"	
+162	crash	PASS	KILL	203	juliaup-init.sh:517	[ -n "$_ciphersuites" ]	
+163	crash	PASS	KILL	204	juliaup-init.sh:521	echo "Warning: Not enforcing strong cipher suites for TLS, this is potentially less secure"	
+164	crash	PASS	KILL	205	juliaup-init.sh:522	check_help_for "$3" curl --proto --tlsv1.2	
+165	crash	PASS	KILL	206	juliaup-init.sh:573	check_help_for "$3" curl --proto --tlsv1.2	
+166	crash	PASS	KILL	207	juliaup-init.sh:574	local _arch	
+167	crash	PASS	KILL	208	juliaup-init.sh:575	local _cmd	
+168	crash	PASS	KILL	209	juliaup-init.sh:576	local _arg	
+169	crash	PASS	KILL	210	juliaup-init.sh:577	_arch="$1"	
+170	crash	PASS	KILL	211	juliaup-init.sh:578	shift	
+171	crash	PASS	KILL	212	juliaup-init.sh:579	_cmd="$1"	
+172	crash	PASS	KILL	213	juliaup-init.sh:580	shift	
+173	crash	PASS	KILL	214	juliaup-init.sh:582	local _category	
+174	crash	PASS	KILL	216	juliaup-init.sh:583	grep -q '"--help all"'	
+175	crash	PASS	KILL	217	juliaup-init.sh:586	_category=""	
+176	crash	PASS	KILL	218	juliaup-init.sh:589	case "$_arch" in 	
+177	crash	PASS	KILL	222	juliaup-init.sh:617	for _arg in "$@"	
+178	crash	PASS	KILL	224	juliaup-init.sh:618	grep -q -- "$_arg"	
+179	crash	PASS	KILL	225	juliaup-init.sh:623	true	
+180	crash	PASS	KILL	226	juliaup-init.sh:527	_err=$(curl $_retry --proto '=https' --tlsv1.2 --silent --show-error --fail --location "$1" --output "$2" 2>&1)	
+181	crash	PASS	KILL	226/1	juliaup-init.sh:527	curl $_retry --proto '=https' --tlsv1.2 --silent --show-error --fail --location "$1" --output "$2" 2>&1	
+182	crash	PASS	KILL	227	juliaup-init.sh:528	_status=$?	
+183	crash	PASS	KILL	228	juliaup-init.sh:531	[ -n "$_err" ]	
+184	crash	PASS	KILL	229	juliaup-init.sh:537	return $_status	
+185	crash	PASS	KILL	230	juliaup-init.sh:140	ensure chmod u+x "$_file"	
+186	crash	PASS	KILL	231	juliaup-init.sh:480	ensure chmod u+x "$_file"	
+187	crash	PASS	KILL	232	juliaup-init.sh:481	"$@"	
+188	crash	PASS	KILL	233	juliaup-init.sh:142	[ ! -x "$_file" ]	
+189	crash	PASS	KILL	234	juliaup-init.sh:152	[ "$need_tty" = "yes" ]	
+190	crash	PASS	KILL	235	juliaup-init.sh:156	ignore "$_file" THISISREPLACEDWITHCHANNELCONFIGINGITHUBWORKFLOW "$@"	
+191	crash	PASS	KILL	236	juliaup-init.sh:487	ignore "$_file" THISISREPLACEDWITHCHANNELCONFIGINGITHUBWORKFLOW "$@"	
+192	crash	PASS	KILL	237	juliaup-init.sh:488	"$@"	
+193	crash	PASS	KILL	238	juliaup-init.sh:158	local _retval=$?	
+194	crash	PASS	KILL	239	juliaup-init.sh:160	ignore rm "$_file"	
+195	crash	PASS	KILL	242	juliaup-init.sh:161	ignore rmdir "$_dir"	
+196	crash	PASS	KILL	243	juliaup-init.sh:487	ignore rmdir "$_dir"	
+197	crash	PASS	KILL	244	juliaup-init.sh:488	"$@"	
+198	crash	PASS	KILL	245	juliaup-init.sh:163	return "$_retval"	
+199	crash	PASS	KILL	end			
+200	fail	PASS	uname#1	77/1	juliaup-init.sh:226	uname -s	
+201	fail	PASS	uname#2	78/1	juliaup-init.sh:227	uname -m	
+202	fail	PASS	uname#3	81/1	juliaup-init.sh:231	uname -o	
+203	fail	PASS	head#1	90/9/1	juliaup-init.sh:183	head -c 5 /proc/self/exe	
+204	fail	PASS	grep#1	154	juliaup-init.sh:583	grep -q '"--help all"'	
+205	fail	PASS	grep#2	159	juliaup-init.sh:618	grep -q -- "$_arg"	
+206	fail	DIVERGED	curl#1	188	juliaup-init.sh:654	curl -V	
+207	fail	PASS	grep#5	189	juliaup-init.sh:654	grep -q ' OpenSSL/'	
+208	fail	DIVERGED	curl#2	190	juliaup-init.sh:656	curl -V	
+209	fail	PASS	grep#6	191	juliaup-init.sh:656	grep -iq ' LibreSSL/'	
+210	fail	DIVERGED	curl#3	192	juliaup-init.sh:658	curl -V	
+211	fail	PASS	grep#7	193	juliaup-init.sh:658	grep -iq ' BoringSSL/'	
+212	fail	DIVERGED	curl#4	194	juliaup-init.sh:660	curl -V	
+213	fail	PASS	grep#8	195	juliaup-init.sh:660	grep -iq ' GnuTLS/'	
+214	fail	PASS	grep#9	216	juliaup-init.sh:583	grep -q '"--help all"'	
+215	fail	PASS	grep#11	224	juliaup-init.sh:618	grep -q -- "$_arg"	
+216	fail	DIVERGED	curl#5	226/1	juliaup-init.sh:527	curl $_retry --proto '=https' --tlsv1.2 --silent --show-error --fail --location "$1" --output "$2" 2>&1	

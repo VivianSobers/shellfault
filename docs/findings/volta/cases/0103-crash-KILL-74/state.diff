@@ -1,0 +1,9 @@
+content .sf-home/.bashrc
+--- reference/.sf-home/.bashrc
++++ recovered/.sf-home/.bashrc
+@@ -1,5 +1,2 @@
+ # The user's own bash settings.
+ alias ll="ls -l"
+-
+-export VOLTA_HOME="$HOME/.volta"
+-export PATH="$VOLTA_HOME/bin:$PATH"

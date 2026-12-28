@@ -1,0 +1,19 @@
+B	1	/home/sfuser/shellfault/tests/realworld/rbenv/rbenv-installer	2		set -e
+B	2	/home/sfuser/shellfault/tests/realworld/rbenv/rbenv-installer	4		homebrew=
+B	3	/home/sfuser/shellfault/tests/realworld/rbenv/rbenv-installer	5		type -p brew > /dev/null
+B	4	/home/sfuser/shellfault/tests/realworld/rbenv/rbenv-installer	7		type -p git > /dev/null
+B	5	/home/sfuser/shellfault/tests/realworld/rbenv/rbenv-installer	14		rbenv="$(command -v rbenv ~/.rbenv/bin/rbenv | head -1)"
+B	5/1	/home/sfuser/shellfault/tests/realworld/rbenv/rbenv-installer	14		command -v rbenv ~/.rbenv/bin/rbenv
+B	5/2	/home/sfuser/shellfault/tests/realworld/rbenv/rbenv-installer	14		head -1
+X	5/2	head
+B	6	/home/sfuser/shellfault/tests/realworld/rbenv/rbenv-installer	16		[ -n "$rbenv" ]
+B	7	/home/sfuser/shellfault/tests/realworld/rbenv/rbenv-installer	34		[ -n "$homebrew" ]
+B	8	/home/sfuser/shellfault/tests/realworld/rbenv/rbenv-installer	40		echo "Installing rbenv with git..."
+B	9	/home/sfuser/shellfault/tests/realworld/rbenv/rbenv-installer	41		mkdir -p ~/.rbenv
+X	9	mkdir
+B	10	/home/sfuser/shellfault/tests/realworld/rbenv/rbenv-installer	42		cd ~/.rbenv
+B	11	/home/sfuser/shellfault/tests/realworld/rbenv/rbenv-installer	43		git init
+X	11	git
+B	12	/home/sfuser/shellfault/tests/realworld/rbenv/rbenv-installer	44		git remote add -f -t master origin https://github.com/rbenv/rbenv.git
+X	12	git
+F	12	fail	git	2	after	1	remote add -f -t master origin https://github.com/rbenv/rbenv.git

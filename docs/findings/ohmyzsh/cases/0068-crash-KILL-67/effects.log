@@ -1,0 +1,12 @@
+# faulted run
+git	init --quiet /home/sfuser/out/ohmyzsh/session-20261228T113537Z/runs/trial-0068/ws/.sf-home/.oh-my-zsh	/home/sfuser/out/ohmyzsh/session-20261228T113537Z/runs/trial-0068/ws	-
+git	config core.eol lf	/home/sfuser/out/ohmyzsh/session-20261228T113537Z/runs/trial-0068/ws/.sf-home/.oh-my-zsh	-
+git	config core.autocrlf false	/home/sfuser/out/ohmyzsh/session-20261228T113537Z/runs/trial-0068/ws/.sf-home/.oh-my-zsh	-
+git	config fsck.zeroPaddedFilemode ignore	/home/sfuser/out/ohmyzsh/session-20261228T113537Z/runs/trial-0068/ws/.sf-home/.oh-my-zsh	-
+git	config fetch.fsck.zeroPaddedFilemode ignore	/home/sfuser/out/ohmyzsh/session-20261228T113537Z/runs/trial-0068/ws/.sf-home/.oh-my-zsh	-
+git	config receive.fsck.zeroPaddedFilemode ignore	/home/sfuser/out/ohmyzsh/session-20261228T113537Z/runs/trial-0068/ws/.sf-home/.oh-my-zsh	-
+git	config oh-my-zsh.remote origin	/home/sfuser/out/ohmyzsh/session-20261228T113537Z/runs/trial-0068/ws/.sf-home/.oh-my-zsh	-
+git	config oh-my-zsh.branch master	/home/sfuser/out/ohmyzsh/session-20261228T113537Z/runs/trial-0068/ws/.sf-home/.oh-my-zsh	-
+git	remote add origin https://github.com/ohmyzsh/ohmyzsh.git	/home/sfuser/out/ohmyzsh/session-20261228T113537Z/runs/trial-0068/ws/.sf-home/.oh-my-zsh	-
+git	fetch --depth=1 origin	/home/sfuser/out/ohmyzsh/session-20261228T113537Z/runs/trial-0068/ws/.sf-home/.oh-my-zsh	-
+git	checkout -b master origin/master	/home/sfuser/out/ohmyzsh/session-20261228T113537Z/runs/trial-0068/ws/.sf-home/.oh-my-zsh	-

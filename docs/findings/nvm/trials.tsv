@@ -1,0 +1,184 @@
+1	crash	PASS	KILL	1	install.sh:25	[ -z "${BASH_VERSION}" ]	
+2	crash	PASS	KILL	2	install.sh:25	[ -n "${ZSH_VERSION}" ]	
+3	crash	PASS	KILL	3	install.sh:619	[ "_$NVM_ENV" = "_testing" ]	
+4	crash	PASS	KILL	4	install.sh:619	nvm_do_install	
+5	crash	PASS	KILL	5	install.sh:477	nvm_do_install	
+6	crash	PASS	KILL	6	install.sh:478	[ -n "${NVM_DIR-}" ]	
+7	crash	PASS	KILL	7	install.sh:496	nvm_has xcode-select	
+8	crash	PASS	KILL	8	install.sh:5	nvm_has xcode-select	
+9	crash	PASS	KILL	9	install.sh:6	type "$1" > /dev/null 2>&1	
+10	crash	PASS	KILL	10	install.sh:502	[ -z "${METHOD}" ]	
+11	crash	PASS	KILL	11	install.sh:504	nvm_has git	
+12	crash	PASS	KILL	12	install.sh:5	nvm_has git	
+13	crash	PASS	KILL	13	install.sh:6	type "$1" > /dev/null 2>&1	
+14	crash	PASS	KILL	14	install.sh:505	install_nvm_from_git	
+15	crash	PASS	KILL	15	install.sh:159	install_nvm_from_git	
+16	crash	PASS	KILL	16	install.sh:160	local INSTALL_DIR	
+17	crash	PASS	KILL	17	install.sh:161	INSTALL_DIR="$(nvm_install_dir)"	
+18	crash	PASS	KILL	17/1	install.sh:161	nvm_install_dir	
+19	crash	PASS	KILL	17/2	install.sh:39	nvm_install_dir	
+20	crash	PASS	KILL	17/3	install.sh:40	[ -n "$NVM_DIR" ]	
+21	crash	PASS	KILL	17/4	install.sh:43	nvm_default_install_dir	
+22	crash	PASS	KILL	17/5	install.sh:35	nvm_default_install_dir	
+23	crash	PASS	KILL	17/6	install.sh:36	[ -z "${XDG_CONFIG_HOME-}" ]	
+24	crash	PASS	KILL	18	install.sh:162	local NVM_VERSION	
+25	crash	PASS	KILL	19	install.sh:163	NVM_VERSION="${NVM_INSTALL_VERSION:-$(nvm_latest_version)}"	
+26	crash	PASS	KILL	19/1	install.sh:163	nvm_latest_version	
+27	crash	PASS	KILL	19/2	install.sh:47	nvm_latest_version	
+28	crash	PASS	KILL	19/3	install.sh:48	nvm_echo "v0.42.0"	
+29	crash	PASS	KILL	19/4	install.sh:21	nvm_echo "v0.42.0"	
+30	crash	PASS	KILL	19/5	install.sh:22	command printf %s\\\\n "$*" 2> /dev/null	
+31	crash	PASS	KILL	20	install.sh:164	[ -n "${NVM_INSTALL_VERSION:-}" ]	
+32	crash	PASS	KILL	21	install.sh:175	local fetch_error	
+33	crash	PASS	KILL	22	install.sh:176	local NVM_REMOTE_NAME	
+34	crash	PASS	KILL	23	install.sh:177	NVM_REMOTE_NAME='origin'	
+35	crash	PASS	KILL	24	install.sh:178	[ -d "$INSTALL_DIR/.git" ]	
+36	crash	PASS	KILL	25	install.sh:204	fetch_error="Failed to fetch origin with $NVM_VERSION. Please report this!"	
+37	crash	PASS	KILL	26	install.sh:205	nvm_echo "=> Downloading nvm from git to '$INSTALL_DIR'"	
+38	crash	PASS	KILL	29	install.sh:206	command printf '\\r=> '	
+39	crash	PASS	KILL	30	install.sh:207	mkdir -p "${INSTALL_DIR}"	
+40	crash	PASS	KILL	31	install.sh:212	command git init "${INSTALL_DIR}"	
+41	crash	PASS	KILL	32	install.sh:216	command git --git-dir="${INSTALL_DIR}/.git" remote add origin "$(nvm_source)" 2> /dev/null	
+42	crash	PASS	KILL	32/1	install.sh:216	nvm_source	
+43	crash	PASS	KILL	32/2	install.sh:76	nvm_source	
+44	crash	PASS	KILL	32/3	install.sh:77	local NVM_GITHUB_REPO	
+45	crash	PASS	KILL	32/4	install.sh:78	NVM_GITHUB_REPO="${NVM_INSTALL_GITHUB_REPO:-nvm-sh/nvm}"	
+46	crash	PASS	KILL	32/5	install.sh:79	[ "${NVM_GITHUB_REPO}" != 'nvm-sh/nvm' ]	
+47	crash	PASS	KILL	32/6	install.sh:94	local NVM_VERSION	
+48	crash	PASS	KILL	32/7	install.sh:95	NVM_VERSION="${NVM_INSTALL_VERSION:-$(nvm_latest_version)}"	
+49	crash	PASS	KILL	32/7/1	install.sh:95	nvm_latest_version	
+50	crash	PASS	KILL	32/7/2	install.sh:47	nvm_latest_version	
+51	crash	PASS	KILL	32/7/3	install.sh:48	nvm_echo "v0.42.0"	
+52	crash	PASS	KILL	32/8	install.sh:96	local NVM_METHOD	
+53	crash	PASS	KILL	32/9	install.sh:97	NVM_METHOD="$1"	
+54	crash	PASS	KILL	32/10	install.sh:98	local NVM_SOURCE_URL	
+55	crash	PASS	KILL	32/11	install.sh:99	NVM_SOURCE_URL="$NVM_SOURCE"	
+56	crash	PASS	KILL	32/12	install.sh:100	[ "_$NVM_METHOD" = "_script-nvm-exec" ]	
+57	crash	PASS	KILL	32/13	install.sh:102	[ "_$NVM_METHOD" = "_script-nvm-bash-completion" ]	
+58	crash	PASS	KILL	32/14	install.sh:104	[ -z "$NVM_SOURCE_URL" ]	
+59	crash	PASS	KILL	32/15	install.sh:105	[ "_$NVM_METHOD" = "_script" ]	
+60	crash	PASS	KILL	32/16	install.sh:107	[ "_$NVM_METHOD" = "_git" ]	
+61	crash	PASS	KILL	32/17	install.sh:107	[ -z "$NVM_METHOD" ]	
+62	crash	PASS	KILL	32/18	install.sh:108	NVM_SOURCE_URL="https://github.com/${NVM_GITHUB_REPO}.git"	
+63	crash	PASS	KILL	32/19	install.sh:114	nvm_echo "$NVM_SOURCE_URL"	
+64	crash	PASS	KILL	33	install.sh:223	command git --git-dir="$INSTALL_DIR"/.git --work-tree="$INSTALL_DIR" fetch "${NVM_REMOTE_NAME}" tag "$NVM_VERSION" --depth=1 2> /dev/null	
+65	crash	PASS	KILL	34	install.sh:224	:	
+66	crash	PASS	KILL	35	install.sh:230	command git -c advice.detachedHead=false --git-dir="$INSTALL_DIR"/.git --work-tree="$INSTALL_DIR" checkout -f --quiet FETCH_HEAD	
+67	crash	PASS	KILL	36	install.sh:234	[ -n "$(command git --git-dir="$INSTALL_DIR"/.git --work-tree="$INSTALL_DIR" show-ref refs/heads/master)" ]	
+68	crash	PASS	KILL	36/1	install.sh:234	command git --git-dir="$INSTALL_DIR"/.git --work-tree="$INSTALL_DIR" show-ref refs/heads/master	
+69	crash	PASS	KILL	37	install.sh:243	nvm_echo "=> Compressing and cleaning up git repository"	
+70	crash	PASS	KILL	40	install.sh:244	command git --git-dir="$INSTALL_DIR"/.git --work-tree="$INSTALL_DIR" reflog expire --expire=now --all	
+71	crash	PASS	KILL	41	install.sh:247	command git --git-dir="$INSTALL_DIR"/.git --work-tree="$INSTALL_DIR" gc --auto --aggressive --prune=now	
+72	crash	PASS	KILL	42	install.sh:250	return	
+73	crash	PASS	KILL	43	install.sh:529	nvm_echo	
+74	crash	PASS	KILL	46	install.sh:531	local NVM_PROFILE	
+75	crash	PASS	KILL	47	install.sh:532	NVM_PROFILE="$(nvm_detect_profile)"	
+76	crash	PASS	KILL	47/1	install.sh:532	nvm_detect_profile	
+77	crash	PASS	KILL	47/2	install.sh:365	nvm_detect_profile	
+78	crash	PASS	KILL	47/3	install.sh:366	[ "${PROFILE-}" = '/dev/null' ]	
+79	crash	PASS	KILL	47/4	install.sh:371	[ -n "${PROFILE}" ]	
+80	crash	PASS	KILL	47/5	install.sh:376	local DETECTED_PROFILE	
+81	crash	PASS	KILL	47/6	install.sh:377	DETECTED_PROFILE=''	
+82	crash	PASS	KILL	47/7	install.sh:379	local NVM_PROFILE_SHELL	
+83	crash	PASS	KILL	47/8	install.sh:380	NVM_PROFILE_SHELL="$(nvm_invoking_login_shell)"	
+84	crash	PASS	KILL	47/8/2	install.sh:350	nvm_invoking_login_shell	
+85	crash	PASS	KILL	47/8/3	install.sh:351	local NVM_INVOKING_SHELL	
+86	crash	PASS	KILL	47/8/4	install.sh:352	NVM_INVOKING_SHELL="$(command ps -o comm= -p "${PPID-}" 2> /dev/null)"	
+87	crash	PASS	KILL	47/8/4/1	install.sh:352	command ps -o comm= -p "${PPID-}" 2> /dev/null	
+88	crash	PASS	KILL	47/8/5	install.sh:353	case "${NVM_INVOKING_SHELL}" in 	
+89	crash	PASS	KILL	47/8/6	install.sh:355	return 1	
+90	crash	PASS	KILL	47/9	install.sh:380	NVM_PROFILE_SHELL="${SHELL-}"	
+91	crash	PASS	KILL	47/10	install.sh:382	[ "${NVM_PROFILE_SHELL#*bash}" != "${NVM_PROFILE_SHELL}" ]	
+92	crash	PASS	KILL	47/11	install.sh:383	[ -f "$HOME/.bashrc" ]	
+93	crash	PASS	KILL	47/12	install.sh:384	DETECTED_PROFILE="$HOME/.bashrc"	
+94	crash	PASS	KILL	47/13	install.sh:398	[ -z "$DETECTED_PROFILE" ]	
+95	crash	PASS	KILL	47/14	install.sh:407	[ -n "$DETECTED_PROFILE" ]	
+96	crash	PASS	KILL	47/15	install.sh:408	nvm_echo "$DETECTED_PROFILE"	
+97	crash	PASS	KILL	48	install.sh:533	local PROFILE_INSTALL_DIR	
+98	crash	PASS	KILL	49	install.sh:534	PROFILE_INSTALL_DIR="$(nvm_install_dir)"	
+99	crash	PASS	KILL	49/1	install.sh:534	nvm_install_dir	
+100	crash	PASS	KILL	50	install.sh:536	[ -n "${HOME-}" ]	
+101	crash	PASS	KILL	51	install.sh:537	case "${PROFILE_INSTALL_DIR}/" in 	
+102	crash	PASS	KILL	52	install.sh:538	PROFILE_INSTALL_DIR="\\$HOME${PROFILE_INSTALL_DIR#"${HOME}"}"	
+103	crash	PASS	KILL	53	install.sh:542	SOURCE_STR="\\\\nexport NVM_DIR=\\"${PROFILE_INSTALL_DIR}\\"\\\\n[ -s \\"\\$NVM_DIR/nvm.sh\\" ] && \\\\. \\"\\$NVM_DIR/nvm.sh\\"  # This loads nvm\\\\n"	
+104	crash	PASS	KILL	54	install.sh:545	COMPLETION_STR='[ -s "$NVM_DIR/bash_completion" ] && \\. "$NVM_DIR/bash_completion"  # This loads nvm bash_completion\\n'	
+105	crash	PASS	KILL	55	install.sh:546	BASH_OR_ZSH=false	
+106	crash	PASS	KILL	56	install.sh:548	[ "${PROFILE-}" = '/dev/null' ]	
+107	crash	PASS	KILL	57	install.sh:551	[ -z "${NVM_PROFILE-}" ]	
+108	crash	PASS	KILL	58	install.sh:563	nvm_profile_is_bash_or_zsh "${NVM_PROFILE-}"	
+109	crash	PASS	KILL	59	install.sh:56	nvm_profile_is_bash_or_zsh "${NVM_PROFILE-}"	
+110	crash	PASS	KILL	60	install.sh:57	local TEST_PROFILE	
+111	crash	PASS	KILL	61	install.sh:58	TEST_PROFILE="${1-}"	
+112	crash	PASS	KILL	62	install.sh:59	case "${TEST_PROFILE-}" in 	
+113	crash	PASS	KILL	63	install.sh:61	return	
+114	crash	PASS	KILL	64	install.sh:564	BASH_OR_ZSH=true	
+115	crash	PASS	KILL	65	install.sh:566	nvm_profile_has_line "${NVM_PROFILE}" '/nvm.sh'	
+116	crash	PASS	KILL	66	install.sh:51	nvm_profile_has_line "${NVM_PROFILE}" '/nvm.sh'	
+117	crash	PASS	KILL	67	install.sh:53	command sed 's/^[[:space:]]*#.*//' "$1"	
+118	crash	PASS	KILL	68/1	install.sh:31	nvm_grep -q "$2"	
+119	crash	PASS	KILL	68/2	install.sh:32	GREP_OPTIONS='' command grep "$@"	
+120	crash	PASS	KILL	69	install.sh:567	nvm_echo "=> Appending nvm source string to $NVM_PROFILE"	
+121	crash	PASS	KILL	72	install.sh:568	command printf '%b' "${SOURCE_STR}" >> "$NVM_PROFILE"	
+122	crash	PASS	KILL	73	install.sh:573	${BASH_OR_ZSH}	
+123	crash	PASS	KILL	74	install.sh:573	nvm_profile_has_line "${NVM_PROFILE}" '$NVM_DIR/bash_completion'	
+124	crash	PASS	KILL	75	install.sh:51	nvm_profile_has_line "${NVM_PROFILE}" '$NVM_DIR/bash_completion'	
+125	crash	PASS	KILL	77	install.sh:53	nvm_grep -q "$2"	
+126	crash	PASS	KILL	77/1	install.sh:31	nvm_grep -q "$2"	
+127	crash	PASS	KILL	77/2	install.sh:32	GREP_OPTIONS='' command grep "$@"	
+128	crash	PASS	KILL	78	install.sh:574	nvm_echo "=> Appending bash_completion source string to $NVM_PROFILE"	
+129	crash	PASS	KILL	81	install.sh:575	[ -n "$(command tail -c 1 "$NVM_PROFILE")" ]	
+130	crash	PASS	KILL	81/1	install.sh:575	command tail -c 1 "$NVM_PROFILE"	
+131	crash	PASS	KILL	82	install.sh:578	command printf '%b' "$COMPLETION_STR" >> "$NVM_PROFILE"	
+132	crash	PASS	KILL	83	install.sh:583	${BASH_OR_ZSH}	
+133	crash	PASS	KILL	84	install.sh:583	[ -z "${NVM_PROFILE-}" ]	
+134	crash	PASS	KILL	85	install.sh:590	\\. "$(nvm_install_dir)/nvm.sh"	
+135	crash	PASS	KILL	85/1	install.sh:590	nvm_install_dir	
+136	crash	PASS	KILL	85/2	install.sh:39	nvm_install_dir	
+137	crash	PASS	KILL	85/3	install.sh:40	[ -n "$NVM_DIR" ]	
+138	crash	PASS	KILL	85/4	install.sh:43	nvm_default_install_dir	
+139	crash	PASS	KILL	85/5	install.sh:35	nvm_default_install_dir	
+140	crash	PASS	KILL	85/7	install.sh:36	printf %s "${XDG_CONFIG_HOME}/nvm"	
+141	crash	PASS	KILL	86	install.sh:592	nvm_check_global_modules	
+142	crash	PASS	KILL	87	install.sh:426	nvm_check_global_modules	
+143	crash	PASS	KILL	88	install.sh:427	local NPM_COMMAND	
+144	crash	PASS	KILL	89	install.sh:428	NPM_COMMAND="$(command -v npm 2> /dev/null)"	
+145	crash	PASS	KILL	89/1	install.sh:428	command -v npm 2> /dev/null	
+146	crash	PASS	KILL	90	install.sh:429	[ -n "${NVM_DIR}" ]	
+147	crash	PASS	KILL	91	install.sh:432	case "${NPM_COMMAND}" in 	
+148	crash	PASS	KILL	92	install.sh:433	nvm_is_wsl	
+149	crash	PASS	KILL	93	install.sh:412	nvm_is_wsl	
+150	crash	PASS	KILL	94	install.sh:413	[ -e /proc/sys/fs/binfmt_misc/WSLInterop ]	
+151	crash	PASS	KILL	95	install.sh:413	[ -e /proc/sys/fs/binfmt_misc/WSLInterop-late ]	
+152	crash	PASS	KILL	96	install.sh:416	case "$(command uname -r 2> /dev/null)" in 	
+153	crash	PASS	KILL	96/1	install.sh:416	command uname -r 2> /dev/null	
+154	crash	PASS	KILL	97	install.sh:419	return 1	
+155	crash	PASS	KILL	98	install.sh:437	local NPM_VERSION	
+156	crash	PASS	KILL	99	install.sh:438	NPM_VERSION="$(command cd / && npm --version)"	
+157	crash	PASS	KILL	99/2	install.sh:438	npm --version	
+158	crash	PASS	KILL	100	install.sh:439	NPM_VERSION="${NPM_VERSION:--1}"	
+159	crash	PASS	KILL	101	install.sh:440	[ "${NPM_VERSION%%[!-0-9]*}" -gt 0 ]	
+160	crash	PASS	KILL	102	install.sh:440	return 0	
+161	crash	PASS	KILL	103	install.sh:594	local NVM_NODE_STATUS	
+162	crash	PASS	KILL	104	install.sh:595	NVM_NODE_STATUS=0	
+163	crash	PASS	KILL	105	install.sh:596	nvm_install_node	
+164	crash	PASS	KILL	106	install.sh:256	nvm_install_node	
+165	crash	PASS	KILL	107	install.sh:257	local NODE_VERSION_LOCAL	
+166	crash	PASS	KILL	108	install.sh:258	NODE_VERSION_LOCAL="$(nvm_node_version)"	
+167	crash	PASS	KILL	108/1	install.sh:258	nvm_node_version	
+168	crash	PASS	KILL	108/2	install.sh:120	nvm_node_version	
+169	crash	PASS	KILL	108/3	install.sh:121	nvm_echo "$NODE_VERSION"	
+170	crash	PASS	KILL	109	install.sh:260	[ -z "$NODE_VERSION_LOCAL" ]	
+171	crash	PASS	KILL	110	install.sh:261	return 0	
+172	crash	PASS	KILL	111	install.sh:598	nvm_reset	
+173	crash	PASS	KILL	112	install.sh:612	nvm_reset	
+174	crash	PASS	KILL	113	install.sh:613	unset -f nvm_has nvm_has_executable nvm_install_dir nvm_latest_version nvm_profile_is_bash_or_zsh nvm_source nvm_node_version nvm_download install_nvm_from_git nvm_install_node install_nvm_as_script nvm_try_profile nvm_invoking_login_shell nvm_detect_profile nvm_is_wsl nvm_check_global_modules nvm_do_install nvm_reset nvm_default_install_dir nvm_grep nvm_profile_has_line	
+175	crash	PASS	KILL	114	install.sh:600	nvm_echo "=> Close and reopen your terminal to start using nvm or run the following to use it now:"	
+176	crash	PASS	KILL	115	install.sh:21	nvm_echo "=> Close and reopen your terminal to start using nvm or run the following to use it now:"	
+177	crash	PASS	KILL	116	install.sh:22	command printf %s\\\\n "$*" 2> /dev/null	
+178	crash	PASS	KILL	117	install.sh:601	command printf '%b' "${SOURCE_STR}"	
+179	crash	PASS	KILL	118	install.sh:602	${BASH_OR_ZSH}	
+180	crash	PASS	KILL	119	install.sh:603	command printf "${COMPLETION_STR}"	
+181	crash	PASS	KILL	120	install.sh:605	return "$NVM_NODE_STATUS"	
+182	crash	PASS	KILL	end			
+183	fail	PASS	mkdir#1	30	install.sh:207	mkdir -p "${INSTALL_DIR}"	
+184	fail	PASS	npm#1	99/2	install.sh:438	npm --version	

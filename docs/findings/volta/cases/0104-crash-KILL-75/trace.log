@@ -1,0 +1,131 @@
+B	1	/home/sfuser/shellfault/tests/realworld/volta/volta-install.sh	349		return 0 2> /dev/null
+B	2	/home/sfuser/shellfault/tests/realworld/volta/volta-install.sh	352		version_to_install="latest"
+B	3	/home/sfuser/shellfault/tests/realworld/volta/volta-install.sh	355		should_run_setup="true"
+B	4	/home/sfuser/shellfault/tests/realworld/volta/volta-install.sh	358		install_dir="${VOLTA_HOME:-"$HOME/.volta"}"
+X	4	?
+B	5	/home/sfuser/shellfault/tests/realworld/volta/volta-install.sh	361		[ $# -gt 0 ]
+B	6	/home/sfuser/shellfault/tests/realworld/volta/volta-install.sh	395		install_version "$version_to_install" "$install_dir" "$should_run_setup"
+B	7	/home/sfuser/shellfault/tests/realworld/volta/volta-install.sh	194	install_version	install_version "$version_to_install" "$install_dir" "$should_run_setup"
+B	8	/home/sfuser/shellfault/tests/realworld/volta/volta-install.sh	195	install_version	local version_to_install="$1"
+B	9	/home/sfuser/shellfault/tests/realworld/volta/volta-install.sh	196	install_version	local install_dir="$2"
+B	10	/home/sfuser/shellfault/tests/realworld/volta/volta-install.sh	197	install_version	local should_run_setup="$3"
+B	11	/home/sfuser/shellfault/tests/realworld/volta/volta-install.sh	199	install_version	volta_home_is_ok
+B	12	/home/sfuser/shellfault/tests/realworld/volta/volta-install.sh	75	volta_home_is_ok,install_version	volta_home_is_ok
+B	13	/home/sfuser/shellfault/tests/realworld/volta/volta-install.sh	76	volta_home_is_ok,install_version	[ -n "${VOLTA_HOME-}" ]
+B	14	/home/sfuser/shellfault/tests/realworld/volta/volta-install.sh	81	volta_home_is_ok,install_version	return 0
+B	15	/home/sfuser/shellfault/tests/realworld/volta/volta-install.sh	203	install_version	case "$version_to_install" in 
+B	16	/home/sfuser/shellfault/tests/realworld/volta/volta-install.sh	205	install_version	local latest_version="$(get_latest_release)"
+B	16/1	/home/sfuser/shellfault/tests/realworld/volta/volta-install.sh	205	install_version	get_latest_release
+B	16/2	/home/sfuser/shellfault/tests/realworld/volta/volta-install.sh	9	get_latest_release,install_version	get_latest_release
+B	16/3	/home/sfuser/shellfault/tests/realworld/volta/volta-install.sh	10	get_latest_release,install_version	curl --silent "https://volta.sh/latest-version"
+X	16/3	curl
+B	17	/home/sfuser/shellfault/tests/realworld/volta/volta-install.sh	206	install_version	info 'Installing' "latest version of Volta ($latest_version)"
+B	18	/home/sfuser/shellfault/tests/realworld/volta/volta-install.sh	47	info,install_version	info 'Installing' "latest version of Volta ($latest_version)"
+B	19	/home/sfuser/shellfault/tests/realworld/volta/volta-install.sh	48	info,install_version	local action="$1"
+B	20	/home/sfuser/shellfault/tests/realworld/volta/volta-install.sh	49	info,install_version	local details="$2"
+B	21	/home/sfuser/shellfault/tests/realworld/volta/volta-install.sh	50	info,install_version	command printf '\\033[1;32m%12s\\033[0m %s\\n' "$action" "$details" 1>&2
+B	22	/home/sfuser/shellfault/tests/realworld/volta/volta-install.sh	207	install_version	install_release "$latest_version" "$install_dir"
+B	23	/home/sfuser/shellfault/tests/realworld/volta/volta-install.sh	254	install_release,install_version	install_release "$latest_version" "$install_dir"
+B	24	/home/sfuser/shellfault/tests/realworld/volta/volta-install.sh	255	install_release,install_version	local version="$1"
+B	25	/home/sfuser/shellfault/tests/realworld/volta/volta-install.sh	256	install_release,install_version	local install_dir="$2"
+B	26	/home/sfuser/shellfault/tests/realworld/volta/volta-install.sh	257	install_release,install_version	local is_dev_install="false"
+B	27	/home/sfuser/shellfault/tests/realworld/volta/volta-install.sh	259	install_release,install_version	info 'Checking' "for existing Volta installation"
+B	28	/home/sfuser/shellfault/tests/realworld/volta/volta-install.sh	47	info,install_release,install_version	info 'Checking' "for existing Volta installation"
+B	29	/home/sfuser/shellfault/tests/realworld/volta/volta-install.sh	48	info,install_release,install_version	local action="$1"
+B	30	/home/sfuser/shellfault/tests/realworld/volta/volta-install.sh	49	info,install_release,install_version	local details="$2"
+B	31	/home/sfuser/shellfault/tests/realworld/volta/volta-install.sh	50	info,install_release,install_version	command printf '\\033[1;32m%12s\\033[0m %s\\n' "$action" "$details" 1>&2
+B	32	/home/sfuser/shellfault/tests/realworld/volta/volta-install.sh	260	install_release,install_version	upgrade_is_ok "$version" "$install_dir" "$is_dev_install"
+B	33	/home/sfuser/shellfault/tests/realworld/volta/volta-install.sh	85	upgrade_is_ok,install_release,install_version	upgrade_is_ok "$version" "$install_dir" "$is_dev_install"
+B	34	/home/sfuser/shellfault/tests/realworld/volta/volta-install.sh	86	upgrade_is_ok,install_release,install_version	local will_install_version="$1"
+B	35	/home/sfuser/shellfault/tests/realworld/volta/volta-install.sh	87	upgrade_is_ok,install_release,install_version	local install_dir="$2"
+B	36	/home/sfuser/shellfault/tests/realworld/volta/volta-install.sh	88	upgrade_is_ok,install_release,install_version	local is_dev_install="$3"
+B	37	/home/sfuser/shellfault/tests/realworld/volta/volta-install.sh	91	upgrade_is_ok,install_release,install_version	local volta_bin="$install_dir/volta"
+B	38	/home/sfuser/shellfault/tests/realworld/volta/volta-install.sh	92	upgrade_is_ok,install_release,install_version	[ ! -x "$volta_bin" ]
+B	39	/home/sfuser/shellfault/tests/realworld/volta/volta-install.sh	93	upgrade_is_ok,install_release,install_version	volta_bin="$install_dir/bin/volta"
+B	40	/home/sfuser/shellfault/tests/realworld/volta/volta-install.sh	97	upgrade_is_ok,install_release,install_version	[[ "$will_install_version" =~ ^([0-9]+\\.[0-9]+) ]]
+B	41	/home/sfuser/shellfault/tests/realworld/volta/volta-install.sh	98	upgrade_is_ok,install_release,install_version	local major_minor="${BASH_REMATCH[1]}"
+B	42	/home/sfuser/shellfault/tests/realworld/volta/volta-install.sh	99	upgrade_is_ok,install_release,install_version	case "$major_minor" in 
+B	43	/home/sfuser/shellfault/tests/realworld/volta/volta-install.sh	110	upgrade_is_ok,install_release,install_version	[[ -n "$install_dir" && -x "$volta_bin" ]]
+B	44	/home/sfuser/shellfault/tests/realworld/volta/volta-install.sh	120	upgrade_is_ok,install_release,install_version	return 0
+B	45	/home/sfuser/shellfault/tests/realworld/volta/volta-install.sh	262	install_release,install_version	download_archive="$(download_release "$version"; exit "$?")"
+B	45/1	/home/sfuser/shellfault/tests/realworld/volta/volta-install.sh	262	install_release,install_version	download_release "$version"
+B	45/2	/home/sfuser/shellfault/tests/realworld/volta/volta-install.sh	319	download_release,install_release,install_version	download_release "$version"
+B	45/3	/home/sfuser/shellfault/tests/realworld/volta/volta-install.sh	320	download_release,install_release,install_version	local version="$1"
+B	45/4	/home/sfuser/shellfault/tests/realworld/volta/volta-install.sh	322	download_release,install_release,install_version	local uname_str="$(uname -s)"
+B	45/4/1	/home/sfuser/shellfault/tests/realworld/volta/volta-install.sh	322	download_release,install_release,install_version	uname -s
+X	45/4/1	uname
+B	45/5	/home/sfuser/shellfault/tests/realworld/volta/volta-install.sh	323	download_release,install_release,install_version	local os_info
+B	45/6	/home/sfuser/shellfault/tests/realworld/volta/volta-install.sh	324	download_release,install_release,install_version	os_info="$(parse_os_info "$uname_str")"
+B	45/6/1	/home/sfuser/shellfault/tests/realworld/volta/volta-install.sh	324	download_release,install_release,install_version	parse_os_info "$uname_str"
+B	45/6/2	/home/sfuser/shellfault/tests/realworld/volta/volta-install.sh	124	parse_os_info,download_release,install_release,install_version	parse_os_info "$uname_str"
+B	45/6/3	/home/sfuser/shellfault/tests/realworld/volta/volta-install.sh	125	parse_os_info,download_release,install_release,install_version	local uname_str="$1"
+B	45/6/4	/home/sfuser/shellfault/tests/realworld/volta/volta-install.sh	126	parse_os_info,download_release,install_release,install_version	local arch="$(uname -m)"
+B	45/6/4/1	/home/sfuser/shellfault/tests/realworld/volta/volta-install.sh	126	parse_os_info,download_release,install_release,install_version	uname -m
+X	45/6/4/1	uname
+B	45/6/5	/home/sfuser/shellfault/tests/realworld/volta/volta-install.sh	128	parse_os_info,download_release,install_release,install_version	case "$uname_str" in 
+B	45/6/6	/home/sfuser/shellfault/tests/realworld/volta/volta-install.sh	130	parse_os_info,download_release,install_release,install_version	[ "$arch" == "x86_64" ]
+B	45/6/7	/home/sfuser/shellfault/tests/realworld/volta/volta-install.sh	131	parse_os_info,download_release,install_release,install_version	echo "linux"
+B	45/6/8	/home/sfuser/shellfault/tests/realworld/volta/volta-install.sh	145	parse_os_info,download_release,install_release,install_version	return 0
+B	45/7	/home/sfuser/shellfault/tests/realworld/volta/volta-install.sh	325	download_release,install_release,install_version	[ "$?" != 0 ]
+B	45/8	/home/sfuser/shellfault/tests/realworld/volta/volta-install.sh	329	download_release,install_release,install_version	local pretty_os_name="$(parse_os_pretty "$uname_str")"
+B	45/8/1	/home/sfuser/shellfault/tests/realworld/volta/volta-install.sh	329	download_release,install_release,install_version	parse_os_pretty "$uname_str"
+B	45/8/2	/home/sfuser/shellfault/tests/realworld/volta/volta-install.sh	148	parse_os_pretty,download_release,install_release,install_version	parse_os_pretty "$uname_str"
+B	45/8/3	/home/sfuser/shellfault/tests/realworld/volta/volta-install.sh	149	parse_os_pretty,download_release,install_release,install_version	local uname_str="$1"
+B	45/8/4	/home/sfuser/shellfault/tests/realworld/volta/volta-install.sh	151	parse_os_pretty,download_release,install_release,install_version	case "$uname_str" in 
+B	45/8/5	/home/sfuser/shellfault/tests/realworld/volta/volta-install.sh	153	parse_os_pretty,download_release,install_release,install_version	echo "Linux"
+B	45/9	/home/sfuser/shellfault/tests/realworld/volta/volta-install.sh	331	download_release,install_release,install_version	info 'Fetching' "archive for $pretty_os_name, version $version"
+B	45/10	/home/sfuser/shellfault/tests/realworld/volta/volta-install.sh	47	info,download_release,install_release,install_version	info 'Fetching' "archive for $pretty_os_name, version $version"
+B	45/11	/home/sfuser/shellfault/tests/realworld/volta/volta-install.sh	48	info,download_release,install_release,install_version	local action="$1"
+B	45/12	/home/sfuser/shellfault/tests/realworld/volta/volta-install.sh	49	info,download_release,install_release,install_version	local details="$2"
+B	45/13	/home/sfuser/shellfault/tests/realworld/volta/volta-install.sh	50	info,download_release,install_release,install_version	command printf '\\033[1;32m%12s\\033[0m %s\\n' "$action" "$details" 1>&2
+B	45/14	/home/sfuser/shellfault/tests/realworld/volta/volta-install.sh	333	download_release,install_release,install_version	local download_dir="$(mktemp -d)"
+B	45/14/1	/home/sfuser/shellfault/tests/realworld/volta/volta-install.sh	333	download_release,install_release,install_version	mktemp -d
+X	45/14/1	mktemp
+B	45/15	/home/sfuser/shellfault/tests/realworld/volta/volta-install.sh	334	download_release,install_release,install_version	download_release_from_repo "$version" "$os_info" "$download_dir"
+B	45/16	/home/sfuser/shellfault/tests/realworld/volta/volta-install.sh	17	download_release_from_repo,download_release,install_release,install_version	download_release_from_repo "$version" "$os_info" "$download_dir"
+B	45/17	/home/sfuser/shellfault/tests/realworld/volta/volta-install.sh	18	download_release_from_repo,download_release,install_release,install_version	local version="$1"
+B	45/18	/home/sfuser/shellfault/tests/realworld/volta/volta-install.sh	19	download_release_from_repo,download_release,install_release,install_version	local os_info="$2"
+B	45/19	/home/sfuser/shellfault/tests/realworld/volta/volta-install.sh	20	download_release_from_repo,download_release,install_release,install_version	local tmpdir="$3"
+B	45/20	/home/sfuser/shellfault/tests/realworld/volta/volta-install.sh	22	download_release_from_repo,download_release,install_release,install_version	local filename="volta-$version-$os_info.tar.gz"
+B	45/21	/home/sfuser/shellfault/tests/realworld/volta/volta-install.sh	23	download_release_from_repo,download_release,install_release,install_version	local download_file="$tmpdir/$filename"
+B	45/22	/home/sfuser/shellfault/tests/realworld/volta/volta-install.sh	24	download_release_from_repo,download_release,install_release,install_version	local archive_url="$(release_url)/download/v$version/$filename"
+B	45/22/1	/home/sfuser/shellfault/tests/realworld/volta/volta-install.sh	24	download_release_from_repo,download_release,install_release,install_version	release_url
+B	45/22/2	/home/sfuser/shellfault/tests/realworld/volta/volta-install.sh	13	release_url,download_release_from_repo,download_release,install_release,install_version	release_url
+B	45/22/3	/home/sfuser/shellfault/tests/realworld/volta/volta-install.sh	14	release_url,download_release_from_repo,download_release,install_release,install_version	echo "https://github.com/volta-cli/volta/releases"
+B	45/23	/home/sfuser/shellfault/tests/realworld/volta/volta-install.sh	26	download_release_from_repo,download_release,install_release,install_version	curl --progress-bar --show-error --location --fail "$archive_url" --output "$download_file" --write-out "$download_file"
+X	45/23	curl
+B	45/24	/home/sfuser/shellfault/tests/realworld/volta/volta-install.sh	262	install_release,install_version	exit "$?"
+B	46	/home/sfuser/shellfault/tests/realworld/volta/volta-install.sh	263	install_release,install_version	exit_status="$?"
+B	47	/home/sfuser/shellfault/tests/realworld/volta/volta-install.sh	264	install_release,install_version	[ "$exit_status" != 0 ]
+B	48	/home/sfuser/shellfault/tests/realworld/volta/volta-install.sh	270	install_release,install_version	install_from_file "$download_archive" "$install_dir"
+B	49	/home/sfuser/shellfault/tests/realworld/volta/volta-install.sh	337	install_from_file,install_release,install_version	install_from_file "$download_archive" "$install_dir"
+B	50	/home/sfuser/shellfault/tests/realworld/volta/volta-install.sh	338	install_from_file,install_release,install_version	local archive="$1"
+B	51	/home/sfuser/shellfault/tests/realworld/volta/volta-install.sh	339	install_from_file,install_release,install_version	local install_dir="$2"
+B	52	/home/sfuser/shellfault/tests/realworld/volta/volta-install.sh	341	install_from_file,install_release,install_version	create_tree "$install_dir"
+B	53	/home/sfuser/shellfault/tests/realworld/volta/volta-install.sh	178	create_tree,install_from_file,install_release,install_version	create_tree "$install_dir"
+B	54	/home/sfuser/shellfault/tests/realworld/volta/volta-install.sh	179	create_tree,install_from_file,install_release,install_version	local install_dir="$1"
+B	55	/home/sfuser/shellfault/tests/realworld/volta/volta-install.sh	181	create_tree,install_from_file,install_release,install_version	info 'Creating' "directory layout"
+B	56	/home/sfuser/shellfault/tests/realworld/volta/volta-install.sh	47	info,create_tree,install_from_file,install_release,install_version	info 'Creating' "directory layout"
+B	57	/home/sfuser/shellfault/tests/realworld/volta/volta-install.sh	48	info,create_tree,install_from_file,install_release,install_version	local action="$1"
+B	58	/home/sfuser/shellfault/tests/realworld/volta/volta-install.sh	49	info,create_tree,install_from_file,install_release,install_version	local details="$2"
+B	59	/home/sfuser/shellfault/tests/realworld/volta/volta-install.sh	50	info,create_tree,install_from_file,install_release,install_version	command printf '\\033[1;32m%12s\\033[0m %s\\n' "$action" "$details" 1>&2
+B	60	/home/sfuser/shellfault/tests/realworld/volta/volta-install.sh	186	create_tree,install_from_file,install_release,install_version	mkdir -p "$install_dir"
+X	60	mkdir
+B	61	/home/sfuser/shellfault/tests/realworld/volta/volta-install.sh	186	create_tree,install_from_file,install_release,install_version	mkdir -p "$install_dir"/bin
+X	61	mkdir
+B	62	/home/sfuser/shellfault/tests/realworld/volta/volta-install.sh	187	create_tree,install_from_file,install_release,install_version	[ "$?" != 0 ]
+B	63	/home/sfuser/shellfault/tests/realworld/volta/volta-install.sh	343	install_from_file,install_release,install_version	info 'Extracting' "Volta binaries and launchers"
+B	64	/home/sfuser/shellfault/tests/realworld/volta/volta-install.sh	47	info,install_from_file,install_release,install_version	info 'Extracting' "Volta binaries and launchers"
+B	65	/home/sfuser/shellfault/tests/realworld/volta/volta-install.sh	48	info,install_from_file,install_release,install_version	local action="$1"
+B	66	/home/sfuser/shellfault/tests/realworld/volta/volta-install.sh	49	info,install_from_file,install_release,install_version	local details="$2"
+B	67	/home/sfuser/shellfault/tests/realworld/volta/volta-install.sh	50	info,install_from_file,install_release,install_version	command printf '\\033[1;32m%12s\\033[0m %s\\n' "$action" "$details" 1>&2
+B	68	/home/sfuser/shellfault/tests/realworld/volta/volta-install.sh	345	install_from_file,install_release,install_version	tar -xf "$archive" -C "$install_dir"/bin
+X	68	tar
+B	69	/home/sfuser/shellfault/tests/realworld/volta/volta-install.sh	224	install_version	[ "$?" == 0 ]
+B	70	/home/sfuser/shellfault/tests/realworld/volta/volta-install.sh	226	install_version	[ "$should_run_setup" == "true" ]
+B	71	/home/sfuser/shellfault/tests/realworld/volta/volta-install.sh	227	install_version	info 'Finished' "installation. Updating user profile settings."
+B	72	/home/sfuser/shellfault/tests/realworld/volta/volta-install.sh	47	info,install_version	info 'Finished' "installation. Updating user profile settings."
+B	73	/home/sfuser/shellfault/tests/realworld/volta/volta-install.sh	48	info,install_version	local action="$1"
+B	74	/home/sfuser/shellfault/tests/realworld/volta/volta-install.sh	49	info,install_version	local details="$2"
+B	75	/home/sfuser/shellfault/tests/realworld/volta/volta-install.sh	50	info,install_version	command printf '\\033[1;32m%12s\\033[0m %s\\n' "$action" "$details" 1>&2
+F	75	crash	KILL

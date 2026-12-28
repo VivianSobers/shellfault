@@ -1,0 +1,88 @@
+{
+  "shellfault_version": "0.2.0",
+  "git_commit": "e149734",
+  "bash_path": "/usr/bin/bash",
+  "bash_version": "5.2.21(1)-release",
+  "os": "Linux",
+  "kernel": "6.18.44-fc-v5796",
+  "machine": "x86_64",
+  "scenario_sha256": "730806975b929f16ccb6e0c1731a55af5c85dbbb13ba42186b8b4d650f26ffae",
+  "scenario": "/home/sfuser/shellfault/tests/realworld/pyenv/shellfault.lua",
+  "allow": [],
+  "contain": "unshare",
+  "image": null,
+  "number": 37,
+  "mode": "fail",
+  "verdict": "STUCK",
+  "signal": null,
+  "failure": {
+    "command": "git",
+    "call": 8,
+    "kind": "before",
+    "status": 1,
+    "paths": [],
+    "expected_id": "30"
+  },
+  "boundary_id": "30",
+  "file": "/home/sfuser/shellfault/tests/realworld/pyenv/pyenv-installer",
+  "line": 43,
+  "functions": "checkout",
+  "command": "git -C \"$2\" config core.symlinks true",
+  "faulted_exit": "exit 1",
+  "recovery_exit": "exit 1",
+  "script": "/home/sfuser/shellfault/tests/realworld/pyenv/pyenv-installer",
+  "args": [],
+  "fixture": "/home/sfuser/shellfault/tests/realworld/pyenv/fixture",
+  "seed": 1,
+  "sample_seed": null,
+  "timeout_s": 60,
+  "grace_ms": 2000,
+  "changes": [
+    {
+      "what": "content",
+      "path": ".sf-home/.pyenv/plugins/pyenv-virtualenv/.git/config"
+    }
+  ],
+  "environment": [
+    {
+      "name": "HOME",
+      "value": "/home/sfuser"
+    },
+    {
+      "name": "LANG",
+      "value": "C.UTF-8"
+    },
+    {
+      "name": "OLDPWD",
+      "value": "/home/user/shellfault"
+    },
+    {
+      "name": "PATH",
+      "value": "/usr/local/bin:/usr/bin:/bin"
+    },
+    {
+      "name": "PWD",
+      "value": "/home/sfuser/shellfault/tests/realworld/pyenv"
+    },
+    {
+      "name": "SF_STUBS",
+      "value": "curl wget ssh scp sftp rsync:remote systemctl service launchctl apt-get apt dpkg dnf yum rpm zypper pacman apk brew port snap flatpak docker podman kubectl helm useradd userdel usermod groupadd groupdel passwd chpasswd crontab sudo su doas mount umount reboot shutdown halt poweroff npm:publish twine:upload gem:push cargo:publish git"
+    },
+    {
+      "name": "SF_STUBS_DIR",
+      "value": "/home/sfuser/out/pyenv/session-20261228T113405Z/stubs"
+    },
+    {
+      "name": "SHLVL",
+      "value": "0"
+    },
+    {
+      "name": "USER",
+      "value": "sfuser"
+    },
+    {
+      "name": "_",
+      "value": "/home/sfuser/sf"
+    }
+  ]
+}

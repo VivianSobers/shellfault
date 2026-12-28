@@ -1,0 +1,239 @@
+B	1	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	42		set -e
+B	2	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	48		USER=${USER:-$(id -u -n)}
+B	3	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	52		[ -z "$HOME" ]
+B	4	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	80		custom_zsh=${ZSH:+yes}
+B	5	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	84		zdot="${ZDOTDIR:-$HOME}"
+B	6	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	89		[ -n "$ZDOTDIR" ]
+B	7	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	92		ZSH="${ZSH:-$HOME/.oh-my-zsh}"
+B	8	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	95		REPO=${REPO:-ohmyzsh/ohmyzsh}
+B	9	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	96		REMOTE=${REMOTE:-https://github.com/${REPO}.git}
+B	10	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	97		BRANCH=${BRANCH:-master}
+B	11	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	100		CHSH=${CHSH:-yes}
+B	12	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	101		RUNZSH=${RUNZSH:-yes}
+B	13	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	102		KEEP_ZSHRC=${KEEP_ZSHRC:-no}
+B	14	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	103		OVERWRITE_CONFIRMATION=${OVERWRITE_CONFIRMATION:-yes}
+B	15	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	142		[ -t 1 ]
+B	16	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	605		main "$@"
+B	17	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	539		main "$@"
+B	18	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	541		[ ! -t 0 ]
+B	19	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	542		RUNZSH=no
+B	20	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	543		CHSH=no
+B	21	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	544		OVERWRITE_CONFIRMATION=no
+B	22	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	548		[ $# -gt 0 ]
+B	23	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	557		setup_color
+B	24	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	264	setup_color	setup_color
+B	25	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	266	setup_color	is_tty
+B	26	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	147	is_tty,setup_color	is_tty
+B	27	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	148	is_tty,setup_color	false
+B	28	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	267	setup_color	FMT_RAINBOW=""
+B	29	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	268	setup_color	FMT_RED=""
+B	30	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	269	setup_color	FMT_GREEN=""
+B	31	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	270	setup_color	FMT_YELLOW=""
+B	32	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	271	setup_color	FMT_BLUE=""
+B	33	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	272	setup_color	FMT_BOLD=""
+B	34	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	273	setup_color	FMT_RESET=""
+B	35	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	274	setup_color	return
+B	36	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	559		command_exists zsh
+B	37	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	106	command_exists	command_exists zsh
+B	38	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	107	command_exists	command -v "$@" > /dev/null 2>&1
+B	39	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	564		[ -d "$ZSH" ]
+B	40	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	587		[ -n "$ZDOTDIR" ]
+B	41	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	591		setup_ohmyzsh
+B	42	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	307	setup_ohmyzsh	setup_ohmyzsh
+B	43	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	313	setup_ohmyzsh	umask g-w,o-w
+B	44	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	315	setup_ohmyzsh	echo "${FMT_BLUE}Cloning Oh My Zsh...${FMT_RESET}"
+B	45	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	317	setup_ohmyzsh	command_exists git
+B	46	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	106	command_exists,setup_ohmyzsh	command_exists git
+B	47	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	107	command_exists,setup_ohmyzsh	command -v "$@" > /dev/null 2>&1
+B	48	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	322	setup_ohmyzsh	ostype=$(uname)
+B	48/1	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	322	setup_ohmyzsh	uname
+X	48/1	uname
+B	49	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	323	setup_ohmyzsh	[ -z "${ostype%CYGWIN*}" ]
+B	50	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	330	setup_ohmyzsh	git init --quiet "$ZSH"
+X	50	git
+B	51	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	330	setup_ohmyzsh	cd "$ZSH"
+B	52	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	331	setup_ohmyzsh	git config core.eol lf
+X	52	git
+B	53	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	332	setup_ohmyzsh	git config core.autocrlf false
+X	53	git
+B	54	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	333	setup_ohmyzsh	git config fsck.zeroPaddedFilemode ignore
+X	54	git
+B	55	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	334	setup_ohmyzsh	git config fetch.fsck.zeroPaddedFilemode ignore
+X	55	git
+B	56	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	335	setup_ohmyzsh	git config receive.fsck.zeroPaddedFilemode ignore
+X	56	git
+B	57	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	336	setup_ohmyzsh	git config oh-my-zsh.remote origin
+X	57	git
+B	58	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	337	setup_ohmyzsh	git config oh-my-zsh.branch "$BRANCH"
+X	58	git
+B	59	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	338	setup_ohmyzsh	git remote add origin "$REMOTE"
+X	59	git
+B	60	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	339	setup_ohmyzsh	git fetch --depth=1 origin
+X	60	git
+B	61	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	340	setup_ohmyzsh	git checkout -b "$BRANCH" "origin/$BRANCH"
+X	61	git
+B	62	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	349	setup_ohmyzsh	cd -
+B	63	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	351	setup_ohmyzsh	echo
+B	64	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	592		setup_zshrc
+B	65	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	354	setup_zshrc	setup_zshrc
+B	66	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	358	setup_zshrc	echo "${FMT_BLUE}Looking for an existing zsh config...${FMT_RESET}"
+B	67	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	361	setup_zshrc	OLD_ZSHRC="$zdot/.zshrc.pre-oh-my-zsh"
+B	68	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	362	setup_zshrc	[ -f "$zdot/.zshrc" ]
+B	69	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	364	setup_zshrc	[ "$KEEP_ZSHRC" = yes ]
+B	70	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	369	setup_zshrc	[ "$OVERWRITE_CONFIRMATION" != "no" ]
+B	71	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	387	setup_zshrc	[ -e "$OLD_ZSHRC" ]
+B	72	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	399	setup_zshrc	echo "${FMT_GREEN}Backing up to ${OLD_ZSHRC}${FMT_RESET}"
+B	73	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	400	setup_zshrc	mv "$zdot/.zshrc" "$OLD_ZSHRC"
+X	73	mv
+B	74	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	403	setup_zshrc	echo "${FMT_GREEN}Using the Oh My Zsh template file and adding it to $zdot/.zshrc.${FMT_RESET}"
+B	75	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	406	setup_zshrc	omz="$ZSH"
+B	76	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	407	setup_zshrc	[ -n "$ZDOTDIR" ]
+B	77	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	410	setup_zshrc	omz=$(echo "$omz" | sed "s|^$HOME/|\\$HOME/|")
+B	77/1	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	410	setup_zshrc	echo "$omz"
+B	77/2	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	410	setup_zshrc	sed "s|^$HOME/|\\$HOME/|"
+X	77/2	sed
+B	78	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	412	setup_zshrc	sed "s|^export ZSH=.*$|export ZSH=\\"${omz}\\"|" "$ZSH/templates/zshrc.zsh-template" > "$zdot/.zshrc-omztemp"
+X	78	sed
+B	79	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	413	setup_zshrc	mv -f "$zdot/.zshrc-omztemp" "$zdot/.zshrc"
+X	79	mv
+B	80	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	415	setup_zshrc	echo
+B	81	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	593		setup_shell
+B	82	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	418	setup_shell	setup_shell
+B	83	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	420	setup_shell	[ "$CHSH" = no ]
+B	84	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	421	setup_shell	return
+B	85	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	595		print_success
+B	86	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	518	print_success	print_success
+B	87	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	519	print_success	printf '%s         %s__      %s           %s        %s       %s     %s__   %s\\n' $FMT_RAINBOW $FMT_RESET
+B	88	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	520	print_success	printf '%s  ____  %s/ /_    %s ____ ___  %s__  __  %s ____  %s_____%s/ /_  %s\\n' $FMT_RAINBOW $FMT_RESET
+B	89	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	521	print_success	printf '%s / __ \\\\%s/ __ \\\\  %s / __ `__ \\\\%s/ / / / %s /_  / %s/ ___/%s __ \\\\ %s\\n' $FMT_RAINBOW $FMT_RESET
+B	90	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	522	print_success	printf '%s/ /_/ /%s / / / %s / / / / / /%s /_/ / %s   / /_%s(__  )%s / / / %s\\n' $FMT_RAINBOW $FMT_RESET
+B	91	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	523	print_success	printf '%s\\\\____/%s_/ /_/ %s /_/ /_/ /_/%s\\\\__, / %s   /___/%s____/%s_/ /_/  %s\\n' $FMT_RAINBOW $FMT_RESET
+B	92	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	524	print_success	printf '%s    %s        %s           %s /____/ %s       %s     %s          %s....is now installed!%s\\n' $FMT_RAINBOW $FMT_GREEN $FMT_RESET
+B	93	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	525	print_success	printf '\\n'
+B	94	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	526	print_success	printf '\\n'
+B	95	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	527	print_success	printf "%s %s %s\\n" "Before you scream ${FMT_BOLD}${FMT_YELLOW}Oh My Zsh!${FMT_RESET} look over the" "$(fmt_code "$(fmt_link ".zshrc" "file://$zdot/.zshrc" --text)")" "file to select plugins, themes, and options."
+B	95/1	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	527	print_success	fmt_code "$(fmt_link ".zshrc" "file://$zdot/.zshrc" --text)"
+B	95/1/1	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	527	print_success	fmt_link ".zshrc" "file://$zdot/.zshrc" --text
+B	95/1/2	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	238	fmt_link,print_success	fmt_link ".zshrc" "file://$zdot/.zshrc" --text
+B	95/1/3	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	240	fmt_link,print_success	supports_hyperlinks
+B	95/1/4	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	170	supports_hyperlinks,fmt_link,print_success	supports_hyperlinks
+B	95/1/5	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	172	supports_hyperlinks,fmt_link,print_success	[ -n "$FORCE_HYPERLINK" ]
+B	95/1/6	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	178	supports_hyperlinks,fmt_link,print_success	is_tty
+B	95/1/7	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	147	is_tty,supports_hyperlinks,fmt_link,print_success	is_tty
+B	95/1/8	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	148	is_tty,supports_hyperlinks,fmt_link,print_success	false
+B	95/1/9	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	178	supports_hyperlinks,fmt_link,print_success	return 1
+B	95/1/10	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	245	fmt_link,print_success	case "$3" in 
+B	95/1/11	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	246	fmt_link,print_success	printf '%s\\n' "$1"
+B	95/2	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	256	fmt_code,print_success	fmt_code "$(fmt_link ".zshrc" "file://$zdot/.zshrc" --text)"
+B	95/3	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	257	fmt_code,print_success	is_tty
+B	95/4	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	147	is_tty,fmt_code,print_success	is_tty
+B	95/5	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	148	is_tty,fmt_code,print_success	false
+B	95/6	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	257	fmt_code,print_success	printf '`%s`\\n' "$*"
+B	96	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	530	print_success	printf '\\n'
+B	97	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	531	print_success	printf '%s\\n' "${FMT_YELLOW}★${FMT_RESET} Enjoying Oh My Zsh? Star us on $(fmt_link GitHub https://github.com/ohmyzsh/ohmyzsh)"
+B	97/1	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	531	print_success	fmt_link GitHub https://github.com/ohmyzsh/ohmyzsh
+B	97/2	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	238	fmt_link,print_success	fmt_link GitHub https://github.com/ohmyzsh/ohmyzsh
+B	97/3	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	240	fmt_link,print_success	supports_hyperlinks
+B	97/4	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	170	supports_hyperlinks,fmt_link,print_success	supports_hyperlinks
+B	97/5	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	172	supports_hyperlinks,fmt_link,print_success	[ -n "$FORCE_HYPERLINK" ]
+B	97/6	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	178	supports_hyperlinks,fmt_link,print_success	is_tty
+B	97/7	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	147	is_tty,supports_hyperlinks,fmt_link,print_success	is_tty
+B	97/8	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	148	is_tty,supports_hyperlinks,fmt_link,print_success	false
+B	97/9	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	178	supports_hyperlinks,fmt_link,print_success	return 1
+B	97/10	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	245	fmt_link,print_success	case "$3" in 
+B	97/11	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	247	fmt_link,print_success	fmt_underline "$2"
+B	97/12	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	251	fmt_underline,fmt_link,print_success	fmt_underline "$2"
+B	97/13	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	252	fmt_underline,fmt_link,print_success	is_tty
+B	97/14	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	147	is_tty,fmt_underline,fmt_link,print_success	is_tty
+B	97/15	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	148	is_tty,fmt_underline,fmt_link,print_success	false
+B	97/16	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	252	fmt_underline,fmt_link,print_success	printf '%s\\n' "$*"
+B	98	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	532	print_success	printf '%s\\n' "• Follow along on X ($(fmt_link @ohmyzsh https://x.com/ohmyzsh)) or Bluesky ($(fmt_link @ohmyz.sh https://bsky.app/profile/ohmyz.sh))"
+B	98/1	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	532	print_success	fmt_link @ohmyzsh https://x.com/ohmyzsh
+B	98/2	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	238	fmt_link,print_success	fmt_link @ohmyzsh https://x.com/ohmyzsh
+B	98/3	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	240	fmt_link,print_success	supports_hyperlinks
+B	98/4	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	170	supports_hyperlinks,fmt_link,print_success	supports_hyperlinks
+B	98/5	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	172	supports_hyperlinks,fmt_link,print_success	[ -n "$FORCE_HYPERLINK" ]
+B	98/6	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	178	supports_hyperlinks,fmt_link,print_success	is_tty
+B	98/7	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	147	is_tty,supports_hyperlinks,fmt_link,print_success	is_tty
+B	98/8	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	148	is_tty,supports_hyperlinks,fmt_link,print_success	false
+B	98/9	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	178	supports_hyperlinks,fmt_link,print_success	return 1
+B	98/10	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	245	fmt_link,print_success	case "$3" in 
+B	98/11	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	247	fmt_link,print_success	fmt_underline "$2"
+B	98/12	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	251	fmt_underline,fmt_link,print_success	fmt_underline "$2"
+B	98/13	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	252	fmt_underline,fmt_link,print_success	is_tty
+B	98/14	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	147	is_tty,fmt_underline,fmt_link,print_success	is_tty
+B	98/15	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	148	is_tty,fmt_underline,fmt_link,print_success	false
+B	98/16	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	252	fmt_underline,fmt_link,print_success	printf '%s\\n' "$*"
+B	98/1	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	532	print_success	fmt_link @ohmyz.sh https://bsky.app/profile/ohmyz.sh
+B	98/2	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	238	fmt_link,print_success	fmt_link @ohmyz.sh https://bsky.app/profile/ohmyz.sh
+B	98/3	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	240	fmt_link,print_success	supports_hyperlinks
+B	98/4	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	170	supports_hyperlinks,fmt_link,print_success	supports_hyperlinks
+B	98/5	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	172	supports_hyperlinks,fmt_link,print_success	[ -n "$FORCE_HYPERLINK" ]
+B	98/6	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	178	supports_hyperlinks,fmt_link,print_success	is_tty
+B	98/7	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	147	is_tty,supports_hyperlinks,fmt_link,print_success	is_tty
+B	98/8	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	148	is_tty,supports_hyperlinks,fmt_link,print_success	false
+B	98/9	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	178	supports_hyperlinks,fmt_link,print_success	return 1
+B	98/10	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	245	fmt_link,print_success	case "$3" in 
+B	98/11	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	247	fmt_link,print_success	fmt_underline "$2"
+B	98/12	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	251	fmt_underline,fmt_link,print_success	fmt_underline "$2"
+B	98/13	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	252	fmt_underline,fmt_link,print_success	is_tty
+B	98/14	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	147	is_tty,fmt_underline,fmt_link,print_success	is_tty
+B	98/15	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	148	is_tty,fmt_underline,fmt_link,print_success	false
+B	98/16	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	252	fmt_underline,fmt_link,print_success	printf '%s\\n' "$*"
+B	99	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	533	print_success	printf '%s\\n' "• Questions or ideas? Join the community on $(fmt_link Discord https://discord.gg/ohmyzsh)"
+B	99/1	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	533	print_success	fmt_link Discord https://discord.gg/ohmyzsh
+B	99/2	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	238	fmt_link,print_success	fmt_link Discord https://discord.gg/ohmyzsh
+B	99/3	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	240	fmt_link,print_success	supports_hyperlinks
+B	99/4	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	170	supports_hyperlinks,fmt_link,print_success	supports_hyperlinks
+B	99/5	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	172	supports_hyperlinks,fmt_link,print_success	[ -n "$FORCE_HYPERLINK" ]
+B	99/6	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	178	supports_hyperlinks,fmt_link,print_success	is_tty
+B	99/7	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	147	is_tty,supports_hyperlinks,fmt_link,print_success	is_tty
+B	99/8	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	148	is_tty,supports_hyperlinks,fmt_link,print_success	false
+B	99/9	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	178	supports_hyperlinks,fmt_link,print_success	return 1
+B	99/10	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	245	fmt_link,print_success	case "$3" in 
+B	99/11	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	247	fmt_link,print_success	fmt_underline "$2"
+B	99/12	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	251	fmt_underline,fmt_link,print_success	fmt_underline "$2"
+B	99/13	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	252	fmt_underline,fmt_link,print_success	is_tty
+B	99/14	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	147	is_tty,fmt_underline,fmt_link,print_success	is_tty
+B	99/15	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	148	is_tty,fmt_underline,fmt_link,print_success	false
+B	99/16	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	252	fmt_underline,fmt_link,print_success	printf '%s\\n' "$*"
+B	100	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	534	print_success	printf '%s\\n' "• Help support the project: sponsor us on $(fmt_link "Open Collective" https://opencollective.com/ohmyzsh),"
+B	100/1	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	534	print_success	fmt_link "Open Collective" https://opencollective.com/ohmyzsh
+B	100/2	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	238	fmt_link,print_success	fmt_link "Open Collective" https://opencollective.com/ohmyzsh
+B	100/3	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	240	fmt_link,print_success	supports_hyperlinks
+B	100/4	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	170	supports_hyperlinks,fmt_link,print_success	supports_hyperlinks
+B	100/5	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	172	supports_hyperlinks,fmt_link,print_success	[ -n "$FORCE_HYPERLINK" ]
+B	100/6	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	178	supports_hyperlinks,fmt_link,print_success	is_tty
+B	100/7	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	147	is_tty,supports_hyperlinks,fmt_link,print_success	is_tty
+B	100/8	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	148	is_tty,supports_hyperlinks,fmt_link,print_success	false
+B	100/9	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	178	supports_hyperlinks,fmt_link,print_success	return 1
+B	100/10	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	245	fmt_link,print_success	case "$3" in 
+B	100/11	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	247	fmt_link,print_success	fmt_underline "$2"
+B	100/12	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	251	fmt_underline,fmt_link,print_success	fmt_underline "$2"
+B	100/13	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	252	fmt_underline,fmt_link,print_success	is_tty
+B	100/14	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	147	is_tty,fmt_underline,fmt_link,print_success	is_tty
+B	100/15	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	148	is_tty,fmt_underline,fmt_link,print_success	false
+B	100/16	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	252	fmt_underline,fmt_link,print_success	printf '%s\\n' "$*"
+B	101	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	535	print_success	printf '%s\\n' "  or grab stickers, shirts, and swag from $(fmt_link CommitGoods https://commitgoods.com/ohmyzsh)"
+B	101/1	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	535	print_success	fmt_link CommitGoods https://commitgoods.com/ohmyzsh
+B	101/2	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	238	fmt_link,print_success	fmt_link CommitGoods https://commitgoods.com/ohmyzsh
+B	101/3	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	240	fmt_link,print_success	supports_hyperlinks
+B	101/4	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	170	supports_hyperlinks,fmt_link,print_success	supports_hyperlinks
+B	101/5	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	172	supports_hyperlinks,fmt_link,print_success	[ -n "$FORCE_HYPERLINK" ]
+B	101/6	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	178	supports_hyperlinks,fmt_link,print_success	is_tty
+B	101/7	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	147	is_tty,supports_hyperlinks,fmt_link,print_success	is_tty
+B	101/8	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	148	is_tty,supports_hyperlinks,fmt_link,print_success	false
+B	101/9	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	178	supports_hyperlinks,fmt_link,print_success	return 1
+B	101/10	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	245	fmt_link,print_success	case "$3" in 
+B	101/11	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	247	fmt_link,print_success	fmt_underline "$2"
+B	101/12	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	251	fmt_underline,fmt_link,print_success	fmt_underline "$2"
+B	101/13	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	252	fmt_underline,fmt_link,print_success	is_tty
+B	101/14	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	147	is_tty,fmt_underline,fmt_link,print_success	is_tty
+B	101/15	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	148	is_tty,fmt_underline,fmt_link,print_success	false
+B	101/16	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	252	fmt_underline,fmt_link,print_success	printf '%s\\n' "$*"
+B	102	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	536	print_success	printf '%s\\n' $FMT_RESET
+B	103	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	597		[ $RUNZSH = no ]
+B	104	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	598		echo "${FMT_YELLOW}Run zsh to try it out.${FMT_RESET}"
+B	105	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	599		exit
+B	106	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	1		exit
+E	106	0

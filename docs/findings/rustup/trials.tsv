@@ -1,0 +1,249 @@
+1	crash	PASS	KILL	1	rustup-init.sh:23	has_local 2> /dev/null	
+2	crash	PASS	KILL	2	rustup-init.sh:15	has_local 2> /dev/null	
+3	crash	PASS	KILL	2/1	rustup-init.sh:20	PATH='' local _has_local	
+4	crash	PASS	KILL	3	rustup-init.sh:29	set -u	
+5	crash	PASS	KILL	4	rustup-init.sh:32	RUSTUP_UPDATE_ROOT="${RUSTUP_UPDATE_ROOT:-https://static.rust-lang.org/rustup}"	
+6	crash	PASS	KILL	5	rustup-init.sh:34	RUSTUP_QUIET=no	
+7	crash	PASS	KILL	6	rustup-init.sh:924	set +u	
+8	crash	PASS	KILL	7	rustup-init.sh:925	case "$RUSTUP_INIT_SH_PRINT" in 	
+9	crash	PASS	KILL	8	rustup-init.sh:931	main "$@"	
+10	crash	PASS	KILL	9	rustup-init.sh:73	main "$@"	
+11	crash	PASS	KILL	10	rustup-init.sh:74	downloader --check	
+12	crash	PASS	KILL	11	rustup-init.sh:665	downloader --check	
+13	crash	PASS	KILL	12	rustup-init.sh:667	is_zsh	
+14	crash	PASS	KILL	13	rustup-init.sh:25	is_zsh	
+15	crash	PASS	KILL	14	rustup-init.sh:26	[ -n "${ZSH_VERSION-}" ]	
+16	crash	PASS	KILL	15	rustup-init.sh:669	local _dld	
+17	crash	PASS	KILL	16	rustup-init.sh:670	local _ciphersuites	
+18	crash	PASS	KILL	17	rustup-init.sh:671	local _err	
+19	crash	PASS	KILL	18	rustup-init.sh:672	local _status	
+20	crash	PASS	KILL	19	rustup-init.sh:673	local _retry	
+21	crash	PASS	KILL	20	rustup-init.sh:674	check_cmd curl	
+22	crash	PASS	KILL	21	rustup-init.sh:635	check_cmd curl	
+23	crash	PASS	KILL	22	rustup-init.sh:636	command -v "$1" > /dev/null 2>&1	
+24	crash	PASS	KILL	23	rustup-init.sh:677	_curl_path=$(command -v curl)	
+25	crash	PASS	KILL	24	rustup-init.sh:678	echo "$_curl_path"	
+26	crash	PASS	KILL	26	rustup-init.sh:689	_dld=curl	
+27	crash	PASS	KILL	27	rustup-init.sh:697	[ "$1" = --check ]	
+28	crash	PASS	KILL	28	rustup-init.sh:698	need_cmd "$_dld"	
+29	crash	PASS	KILL	29	rustup-init.sh:628	need_cmd "$_dld"	
+30	crash	PASS	KILL	30	rustup-init.sh:629	check_cmd "$1"	
+31	crash	PASS	KILL	33	rustup-init.sh:75	need_cmd uname	
+32	crash	PASS	KILL	38	rustup-init.sh:76	need_cmd mktemp	
+33	crash	PASS	KILL	43	rustup-init.sh:77	need_cmd chmod	
+34	crash	PASS	KILL	48	rustup-init.sh:78	need_cmd mkdir	
+35	crash	PASS	KILL	53	rustup-init.sh:79	need_cmd rm	
+36	crash	PASS	KILL	58	rustup-init.sh:80	need_cmd rmdir	
+37	crash	PASS	KILL	63	rustup-init.sh:82	get_architecture	
+38	crash	PASS	KILL	64	rustup-init.sh:350	get_architecture	
+39	crash	PASS	KILL	65	rustup-init.sh:351	local _ostype _cputype _bitness _arch _clibtype	
+40	crash	PASS	KILL	66	rustup-init.sh:352	_ostype="$(uname -s)"	
+41	crash	PASS	KILL	66/1	rustup-init.sh:352	uname -s	
+42	crash	PASS	KILL	67	rustup-init.sh:353	_cputype="$(uname -m)"	
+43	crash	PASS	KILL	67/1	rustup-init.sh:353	uname -m	
+44	crash	PASS	KILL	68	rustup-init.sh:354	_clibtype="gnu"	
+45	crash	PASS	KILL	69	rustup-init.sh:356	[ "$_ostype" = Linux ]	
+46	crash	PASS	KILL	70	rustup-init.sh:357	[ "$(uname -o)" = Android ]	
+47	crash	PASS	KILL	70/1	rustup-init.sh:357	uname -o	
+48	crash	PASS	KILL	71	rustup-init.sh:360	ldd --version 2>&1	
+49	crash	PASS	KILL	72	rustup-init.sh:360	grep -q 'musl'	
+50	crash	PASS	KILL	73	rustup-init.sh:365	[ "$_ostype" = Darwin ]	
+51	crash	PASS	KILL	74	rustup-init.sh:392	[ "$_ostype" = SunOS ]	
+52	crash	PASS	KILL	75	rustup-init.sh:410	local _current_exe	
+53	crash	PASS	KILL	76	rustup-init.sh:411	case "$_ostype" in 	
+54	crash	PASS	KILL	77	rustup-init.sh:418	_current_exe=$(get_current_exe)	
+55	crash	PASS	KILL	77/1	rustup-init.sh:418	get_current_exe	
+56	crash	PASS	KILL	77/2	rustup-init.sh:219	get_current_exe	
+57	crash	PASS	KILL	77/3	rustup-init.sh:222	local _current_exe	
+58	crash	PASS	KILL	77/4	rustup-init.sh:223	test -L /proc/self/exe	
+59	crash	PASS	KILL	77/5	rustup-init.sh:224	_current_exe=/proc/self/exe	
+60	crash	PASS	KILL	77/6	rustup-init.sh:235	echo "$_current_exe"	
+61	crash	PASS	KILL	78	rustup-init.sh:419	_ostype=unknown-linux-$_clibtype	
+62	crash	PASS	KILL	79	rustup-init.sh:420	_bitness=$(get_bitness "$_current_exe")	
+63	crash	PASS	KILL	79/1	rustup-init.sh:420	get_bitness "$_current_exe"	
+64	crash	PASS	KILL	79/2	rustup-init.sh:238	get_bitness "$_current_exe"	
+65	crash	PASS	KILL	79/3	rustup-init.sh:239	need_cmd head	
+66	crash	PASS	KILL	79/4	rustup-init.sh:628	need_cmd head	
+67	crash	PASS	KILL	79/5	rustup-init.sh:629	check_cmd "$1"	
+68	crash	PASS	KILL	79/8	rustup-init.sh:246	local _current_exe=$1	
+69	crash	PASS	KILL	79/9	rustup-init.sh:247	local _current_exe_head	
+70	crash	PASS	KILL	79/10	rustup-init.sh:248	_current_exe_head=$(head -c 5 "$_current_exe")	
+71	crash	PASS	KILL	79/10/1	rustup-init.sh:248	head -c 5 "$_current_exe"	
+72	crash	PASS	KILL	79/11	rustup-init.sh:249	[ "$_current_exe_head" = "$(printf '\\177ELF\\001')" ]	
+73	crash	PASS	KILL	79/11/1	rustup-init.sh:249	printf '\\177ELF\\001'	
+74	crash	PASS	KILL	79/12	rustup-init.sh:251	[ "$_current_exe_head" = "$(printf '\\177ELF\\002')" ]	
+75	crash	PASS	KILL	79/12/1	rustup-init.sh:251	printf '\\177ELF\\002'	
+76	crash	PASS	KILL	79/13	rustup-init.sh:252	echo 64	
+77	crash	PASS	KILL	80	rustup-init.sh:462	case "$_cputype" in 	
+78	crash	PASS	KILL	81	rustup-init.sh:502	_cputype=x86_64	
+79	crash	PASS	KILL	82	rustup-init.sh:549	[ "${_ostype}" = unknown-linux-gnu ]	
+80	crash	PASS	KILL	83	rustup-init.sh:549	[ "${_bitness}" -eq 32 ]	
+81	crash	PASS	KILL	84	rustup-init.sh:591	[ "$_ostype" = "unknown-linux-gnueabihf" ]	
+82	crash	PASS	KILL	85	rustup-init.sh:599	_arch="${_cputype}-${_ostype}"	
+83	crash	PASS	KILL	86	rustup-init.sh:601	RETVAL="$_arch"	
+84	crash	PASS	KILL	87	rustup-init.sh:83	local _arch="$RETVAL"	
+85	crash	PASS	KILL	88	rustup-init.sh:84	assert_nz "$_arch" "arch"	
+86	crash	PASS	KILL	89	rustup-init.sh:639	assert_nz "$_arch" "arch"	
+87	crash	PASS	KILL	90	rustup-init.sh:640	[ -z "$1" ]	
+88	crash	PASS	KILL	91	rustup-init.sh:86	local _default_host_override=""	
+89	crash	PASS	KILL	92	rustup-init.sh:87	case "$_arch" in 	
+90	crash	PASS	KILL	93	rustup-init.sh:93	local _ext=""	
+91	crash	PASS	KILL	94	rustup-init.sh:94	case "$_arch" in 	
+92	crash	PASS	KILL	95	rustup-init.sh:100	local _url	
+93	crash	PASS	KILL	96	rustup-init.sh:101	[ "${RUSTUP_VERSION+set}" = 'set' ]	
+94	crash	PASS	KILL	97	rustup-init.sh:105	_url="${RUSTUP_UPDATE_ROOT}/dist"	
+95	crash	PASS	KILL	98	rustup-init.sh:107	_url="${_url}/${_arch}/rustup-init${_ext}"	
+96	crash	PASS	KILL	99	rustup-init.sh:110	local _dir	
+97	crash	PASS	KILL	100	rustup-init.sh:111	_dir="$(ensure mktemp -d)"	
+98	crash	PASS	KILL	100/1	rustup-init.sh:111	ensure mktemp -d	
+99	crash	PASS	KILL	100/2	rustup-init.sh:649	ensure mktemp -d	
+100	crash	PASS	KILL	100/3	rustup-init.sh:650	"$@"	
+101	crash	PASS	KILL	101	rustup-init.sh:116	local _file="${_dir}/rustup-init${_ext}"	
+102	crash	PASS	KILL	102	rustup-init.sh:118	local _ansi_escapes_are_valid=false	
+103	crash	PASS	KILL	103	rustup-init.sh:119	[ -t 2 ]	
+104	crash	PASS	KILL	104	rustup-init.sh:130	local need_tty=yes	
+105	crash	PASS	KILL	105	rustup-init.sh:131	for arg in "$@"	
+106	crash	PASS	KILL	106	rustup-init.sh:132	case "$arg" in 	
+107	crash	PASS	KILL	107	rustup-init.sh:146	OPTIND=1	
+108	crash	PASS	KILL	108	rustup-init.sh:147	[ "${arg%%--*}" = "" ]	
+109	crash	PASS	KILL	109	rustup-init.sh:152	getopts :hqy sub_arg "$arg"	
+110	crash	PASS	KILL	110	rustup-init.sh:153	case "$sub_arg" in 	
+111	crash	PASS	KILL	111	rustup-init.sh:164	need_tty=no	
+112	crash	PASS	KILL	112	rustup-init.sh:152	getopts :hqy sub_arg "$arg"	
+113	crash	PASS	KILL	113	rustup-init.sh:174	say 'downloading installer'	
+114	crash	PASS	KILL	114	rustup-init.sh:616	say 'downloading installer'	
+115	crash	PASS	KILL	115	rustup-init.sh:617	[ "$RUSTUP_QUIET" = "no" ]	
+116	crash	PASS	KILL	116	rustup-init.sh:618	__print 'info' "$1" 1>&2	
+117	crash	PASS	KILL	117	rustup-init.sh:604	__print 'info' "$1" 1>&2	
+118	crash	PASS	KILL	118	rustup-init.sh:605	$_ansi_escapes_are_valid	
+119	crash	PASS	KILL	119	rustup-init.sh:608	printf '%s: %s\\n' "$1" "$2" 1>&2	
+120	crash	PASS	KILL	120	rustup-init.sh:176	ensure mkdir -p "$_dir"	
+121	crash	PASS	KILL	123	rustup-init.sh:177	ensure downloader "$_url" "$_file" "$_arch"	
+122	crash	PASS	KILL	126	rustup-init.sh:665	"$@"	
+123	crash	PASS	KILL	127	rustup-init.sh:667	is_zsh	
+124	crash	PASS	KILL	128	rustup-init.sh:25	is_zsh	
+125	crash	PASS	KILL	129	rustup-init.sh:26	[ -n "${ZSH_VERSION-}" ]	
+126	crash	PASS	KILL	130	rustup-init.sh:669	local _dld	
+127	crash	PASS	KILL	131	rustup-init.sh:670	local _ciphersuites	
+128	crash	PASS	KILL	132	rustup-init.sh:671	local _err	
+129	crash	PASS	KILL	133	rustup-init.sh:672	local _status	
+130	crash	PASS	KILL	134	rustup-init.sh:673	local _retry	
+131	crash	PASS	KILL	135	rustup-init.sh:674	check_cmd curl	
+132	crash	PASS	KILL	136	rustup-init.sh:635	check_cmd curl	
+133	crash	PASS	KILL	137	rustup-init.sh:636	command -v "$1" > /dev/null 2>&1	
+134	crash	PASS	KILL	138/1	rustup-init.sh:677	command -v curl	
+135	crash	PASS	KILL	140	rustup-init.sh:678	grep "/snap/" > /dev/null 2>&1	
+136	crash	PASS	KILL	141	rustup-init.sh:689	_dld=curl	
+137	crash	PASS	KILL	142	rustup-init.sh:697	[ "$1" = --check ]	
+138	crash	PASS	KILL	143	rustup-init.sh:699	[ "$_dld" = curl ]	
+139	crash	PASS	KILL	144	rustup-init.sh:700	check_curl_for_retry_support	
+140	crash	PASS	KILL	145	rustup-init.sh:823	check_curl_for_retry_support	
+141	crash	PASS	KILL	146	rustup-init.sh:824	local _retry_supported=""	
+142	crash	PASS	KILL	147	rustup-init.sh:826	check_help_for "notspecified" "curl" "--retry"	
+143	crash	PASS	KILL	148	rustup-init.sh:766	check_help_for "notspecified" "curl" "--retry"	
+144	crash	PASS	KILL	149	rustup-init.sh:767	local _arch	
+145	crash	PASS	KILL	150	rustup-init.sh:768	local _cmd	
+146	crash	PASS	KILL	151	rustup-init.sh:769	local _arg	
+147	crash	PASS	KILL	152	rustup-init.sh:770	_arch="$1"	
+148	crash	PASS	KILL	153	rustup-init.sh:771	shift	
+149	crash	PASS	KILL	154	rustup-init.sh:772	_cmd="$1"	
+150	crash	PASS	KILL	155	rustup-init.sh:773	shift	
+151	crash	PASS	KILL	156	rustup-init.sh:775	local _category	
+152	crash	PASS	KILL	157	rustup-init.sh:776	"$_cmd" --help	
+153	crash	PASS	KILL	159	rustup-init.sh:779	_category=""	
+154	crash	PASS	KILL	160	rustup-init.sh:782	case "$_arch" in 	
+155	crash	PASS	KILL	161	rustup-init.sh:813	for _arg in "$@"	
+156	crash	PASS	KILL	162	rustup-init.sh:814	"$_cmd" --help "$_category"	
+157	crash	PASS	KILL	164	rustup-init.sh:819	true	
+158	crash	PASS	KILL	165	rustup-init.sh:827	_retry_supported="--retry 3"	
+159	crash	PASS	KILL	166	rustup-init.sh:828	check_help_for "notspecified" "curl" "--continue-at"	
+160	crash	PASS	KILL	183	rustup-init.sh:815	return 1	
+161	crash	PASS	KILL	184	rustup-init.sh:834	RETVAL="$_retry_supported"	
+162	crash	PASS	KILL	185	rustup-init.sh:701	_retry="$RETVAL"	
+163	crash	PASS	KILL	186	rustup-init.sh:702	get_ciphersuites_for_curl	
+164	crash	PASS	KILL	187	rustup-init.sh:840	get_ciphersuites_for_curl	
+165	crash	PASS	KILL	188	rustup-init.sh:841	[ -n "${RUSTUP_TLS_CIPHERSUITES-}" ]	
+166	crash	PASS	KILL	189	rustup-init.sh:847	local _openssl_syntax="no"	
+167	crash	PASS	KILL	190	rustup-init.sh:848	local _gnutls_syntax="no"	
+168	crash	PASS	KILL	191	rustup-init.sh:849	local _backend_supported="yes"	
+169	crash	PASS	KILL	192	rustup-init.sh:850	curl -V	
+170	crash	PASS	KILL	193	rustup-init.sh:850	grep -q ' OpenSSL/'	
+171	crash	PASS	KILL	194	rustup-init.sh:852	curl -V	
+172	crash	PASS	KILL	195	rustup-init.sh:852	grep -iq ' LibreSSL/'	
+173	crash	PASS	KILL	196	rustup-init.sh:854	curl -V	
+174	crash	PASS	KILL	197	rustup-init.sh:854	grep -iq ' BoringSSL/'	
+175	crash	PASS	KILL	198	rustup-init.sh:856	curl -V	
+176	crash	PASS	KILL	199	rustup-init.sh:856	grep -iq ' GnuTLS/'	
+177	crash	PASS	KILL	200	rustup-init.sh:859	_backend_supported="no"	
+178	crash	PASS	KILL	201	rustup-init.sh:862	local _args_supported="no"	
+179	crash	PASS	KILL	202	rustup-init.sh:863	[ "$_backend_supported" = "yes" ]	
+180	crash	PASS	KILL	203	rustup-init.sh:870	local _cs=""	
+181	crash	PASS	KILL	204	rustup-init.sh:871	[ "$_args_supported" = "yes" ]	
+182	crash	PASS	KILL	205	rustup-init.sh:879	RETVAL="$_cs"	
+183	crash	PASS	KILL	206	rustup-init.sh:703	_ciphersuites="$RETVAL"	
+184	crash	PASS	KILL	207	rustup-init.sh:704	[ -n "$_ciphersuites" ]	
+185	crash	PASS	KILL	208	rustup-init.sh:709	warn "Not enforcing strong cipher suites for TLS, this is potentially less secure"	
+186	crash	PASS	KILL	209	rustup-init.sh:612	warn "Not enforcing strong cipher suites for TLS, this is potentially less secure"	
+187	crash	PASS	KILL	210	rustup-init.sh:613	__print 'warn' "$1" 1>&2	
+188	crash	PASS	KILL	211	rustup-init.sh:604	__print 'warn' "$1" 1>&2	
+189	crash	PASS	KILL	212	rustup-init.sh:605	$_ansi_escapes_are_valid	
+190	crash	PASS	KILL	213	rustup-init.sh:608	printf '%s: %s\\n' "$1" "$2" 1>&2	
+191	crash	PASS	KILL	214	rustup-init.sh:710	check_help_for "$3" curl --proto --tlsv1.2	
+192	crash	PASS	KILL	215	rustup-init.sh:766	check_help_for "$3" curl --proto --tlsv1.2	
+193	crash	PASS	KILL	216	rustup-init.sh:767	local _arch	
+194	crash	PASS	KILL	217	rustup-init.sh:768	local _cmd	
+195	crash	PASS	KILL	218	rustup-init.sh:769	local _arg	
+196	crash	PASS	KILL	219	rustup-init.sh:770	_arch="$1"	
+197	crash	PASS	KILL	220	rustup-init.sh:771	shift	
+198	crash	PASS	KILL	221	rustup-init.sh:772	_cmd="$1"	
+199	crash	PASS	KILL	222	rustup-init.sh:773	shift	
+200	crash	PASS	KILL	223	rustup-init.sh:775	local _category	
+201	crash	PASS	KILL	225	rustup-init.sh:776	grep -q '"--help all"'	
+202	crash	PASS	KILL	226	rustup-init.sh:779	_category=""	
+203	crash	PASS	KILL	227	rustup-init.sh:782	case "$_arch" in 	
+204	crash	PASS	KILL	231	rustup-init.sh:813	for _arg in "$@"	
+205	crash	PASS	KILL	233	rustup-init.sh:814	grep -q -- "$_arg"	
+206	crash	PASS	KILL	234	rustup-init.sh:819	true	
+207	crash	PASS	KILL	235	rustup-init.sh:717	_err=$(curl $_retry --proto '=https' --tlsv1.2 --silent --show-error --fail --location "$1" --output "$2" 2>&1)	
+208	crash	PASS	KILL	235/1	rustup-init.sh:717	curl $_retry --proto '=https' --tlsv1.2 --silent --show-error --fail --location "$1" --output "$2" 2>&1	
+209	crash	PASS	KILL	236	rustup-init.sh:718	_status=$?	
+210	crash	PASS	KILL	237	rustup-init.sh:721	[ -n "$_err" ]	
+211	crash	PASS	KILL	238	rustup-init.sh:728	return $_status	
+212	crash	PASS	KILL	239	rustup-init.sh:178	ensure chmod u+x "$_file"	
+213	crash	PASS	KILL	240	rustup-init.sh:649	ensure chmod u+x "$_file"	
+214	crash	PASS	KILL	241	rustup-init.sh:650	"$@"	
+215	crash	PASS	KILL	242	rustup-init.sh:179	[ ! -x "$_file" ]	
+216	crash	PASS	KILL	243	rustup-init.sh:187	for arg in "$@"	
+217	crash	PASS	KILL	244	rustup-init.sh:188	case "$arg" in 	
+218	crash	PASS	KILL	245	rustup-init.sh:196	[ "$need_tty" = "yes" ]	
+219	crash	PASS	KILL	246	rustup-init.sh:208	ignore "$_file" ${_default_host_override:+"$_default_host_override"} "$@"	
+220	crash	PASS	KILL	247	rustup-init.sh:659	ignore "$_file" ${_default_host_override:+"$_default_host_override"} "$@"	
+221	crash	PASS	KILL	248	rustup-init.sh:660	"$@"	
+222	crash	PASS	KILL	249	rustup-init.sh:211	local _retval=$?	
+223	crash	PASS	KILL	250	rustup-init.sh:213	ignore rm "$_file"	
+224	crash	PASS	KILL	253	rustup-init.sh:214	ignore rmdir "$_dir"	
+225	crash	PASS	KILL	254	rustup-init.sh:659	ignore rmdir "$_dir"	
+226	crash	PASS	KILL	255	rustup-init.sh:660	"$@"	
+227	crash	PASS	KILL	256	rustup-init.sh:216	return "$_retval"	
+228	crash	PASS	KILL	end			
+229	fail	PASS	grep#1	25	rustup-init.sh:678	grep "/snap/" > /dev/null 2>&1	
+230	fail	PASS	uname#1	66/1	rustup-init.sh:352	uname -s	
+231	fail	PASS	uname#2	67/1	rustup-init.sh:353	uname -m	
+232	fail	PASS	uname#3	70/1	rustup-init.sh:357	uname -o	
+233	fail	PASS	ldd#1	71	rustup-init.sh:360	ldd --version 2>&1	
+234	fail	PASS	grep#2	72	rustup-init.sh:360	grep -q 'musl'	
+235	fail	PASS	head#1	79/10/1	rustup-init.sh:248	head -c 5 "$_current_exe"	
+236	fail	PASS	grep#3	140	rustup-init.sh:678	grep "/snap/" > /dev/null 2>&1	
+237	fail	PASS	grep#4	158	rustup-init.sh:776	grep -q '"--help all"'	
+238	fail	PASS	grep#5	163	rustup-init.sh:814	grep -q -- "$_arg"	
+239	fail	DIVERGED	curl#1	192	rustup-init.sh:850	curl -V	
+240	fail	PASS	grep#8	193	rustup-init.sh:850	grep -q ' OpenSSL/'	
+241	fail	DIVERGED	curl#2	194	rustup-init.sh:852	curl -V	
+242	fail	PASS	grep#9	195	rustup-init.sh:852	grep -iq ' LibreSSL/'	
+243	fail	DIVERGED	curl#3	196	rustup-init.sh:854	curl -V	
+244	fail	PASS	grep#10	197	rustup-init.sh:854	grep -iq ' BoringSSL/'	
+245	fail	DIVERGED	curl#4	198	rustup-init.sh:856	curl -V	
+246	fail	PASS	grep#11	199	rustup-init.sh:856	grep -iq ' GnuTLS/'	
+247	fail	PASS	grep#12	225	rustup-init.sh:776	grep -q '"--help all"'	
+248	fail	PASS	grep#14	233	rustup-init.sh:814	grep -q -- "$_arg"	
+249	fail	DIVERGED	curl#5	235/1	rustup-init.sh:717	curl $_retry --proto '=https' --tlsv1.2 --silent --show-error --fail --location "$1" --output "$2" 2>&1	

@@ -1,0 +1,9 @@
+--- stdout
+--- stderr
+shellfault: injected failure of curl
+[1;32m  Installing[0m latest version of Volta ()
+[1;32m    Checking[0m for existing Volta installation
+[1;32m    Fetching[0m archive for Linux, version 
+curl: (22) The requested URL returned error: 404
+[1;31mError[0m: Could not download Volta version ''. See https://github.com/volta-cli/volta/releases for a list of available releases
+
