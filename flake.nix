@@ -46,6 +46,40 @@
           '';
         };
 
+      # The Lua dependency of build.zig.zon, fetched by Nix so the build needs no network. Zig finds it
+      # under zig-pkg/ by the package hash the manifest declares.
+      luaPkgHash = "N-V-__8AAMubGQDGjqYOjiMukLr_HqNjQLPBnQBfI_jB0K-r";
+      luaTarball = pkgs: pkgs.fetchurl {
+        url = "https://github.com/lua/lua/archive/refs/tags/v5.4.8.tar.gz";
+        hash = "sha256-2Ftwpl9DxdIlSUTVjWJegiyOLhDZxqO9m1tlfkY3ahk=";
+      };
+
+      mkShellfault = pkgs: zig:
+        pkgs.stdenvNoCC.mkDerivation {
+          pname = "shellfault";
+          version = "0.2.0";
+          src = nixpkgs.lib.fileset.toSource {
+            root = ./.;
+            fileset = nixpkgs.lib.fileset.unions [ ./build.zig ./build.zig.zon ./src ];
+          };
+          nativeBuildInputs = [ zig ];
+          dontConfigure = true;
+          buildPhase = ''
+            runHook preBuild
+            export ZIG_GLOBAL_CACHE_DIR="$TMPDIR/zig-global-cache"
+            mkdir -p "zig-pkg/${luaPkgHash}"
+            tar -xzf ${luaTarball pkgs} -C "zig-pkg/${luaPkgHash}" --strip-components=1
+            zig build -Doptimize=ReleaseSafe -Dcommit=${self.shortRev or self.dirtyShortRev or "unknown"} \
+              --prefix "$out"
+            runHook postBuild
+          '';
+          dontInstall = true;
+          meta = {
+            description = "Crash-tests and failure-tests Bash scripts";
+            mainProgram = "shellfault";
+          };
+        };
+
       mkPkgs = system:
         import nixpkgs {
           inherit system;
@@ -65,8 +99,9 @@
             then pkgs.zigpkgs."0.17.1"
             else zigFallbackFor pkgs system;
         in
-        {
-          default = bashMatrix.bashes;
+        rec {
+          default = shellfault;
+          shellfault = mkShellfault pkgs zig;
           bashes = bashMatrix.bashes;
           zig-0_17_1 = zig;
         });

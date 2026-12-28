@@ -23,6 +23,9 @@ shellfault is one static binary per platform: Linux (x86_64, aarch64, musl) and 
 Release builds are attached to the GitHub releases of this repository, with a `SHA256SUMS` file. Bash must
 be installed on the machine; nothing else is needed.
 
+With Nix (flakes enabled), `nix run github:VivianSobers/shellfault -- --version` builds and runs it, and
+`nix profile install github:VivianSobers/shellfault` installs it.
+
 To build from source you need Nix with flakes enabled:
 
 ```sh

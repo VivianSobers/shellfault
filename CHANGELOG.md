@@ -20,6 +20,7 @@ Scenarios, containment and machine-readable reports.
 - Parallel trials with `-j N`, with the same output and case numbering as `-j 1`.
 - `--format tap|junit|json` for `run` and `report`; the JSON report is described by
   `docs/report.schema.json`.
+- A flake package, so `nix run` and `nix profile install` work.
 - A GitHub Action (`action.yml`) that installs a release, runs shellfault and keeps the session as an
   artifact when there are findings.
 - Case directories hold the effects journal and the paths a trial wrote outside its workspace, and
