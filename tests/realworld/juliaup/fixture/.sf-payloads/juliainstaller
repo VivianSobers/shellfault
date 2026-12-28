@@ -1,0 +1,10 @@
+#!/bin/sh
+# Stands in for the juliainstaller binary: creates ~/.juliaup/bin and adds it to ~/.bashrc once, the way
+# the real installer does with -y.
+mkdir -p "$HOME/.juliaup/bin"
+printf '#!/bin/sh\necho "juliaup $*"\n' > "$HOME/.juliaup/bin/juliaup"
+chmod 755 "$HOME/.juliaup/bin/juliaup"
+if ! grep -q '.juliaup/bin' "$HOME/.bashrc" 2>/dev/null; then
+  printf '\n# >>> juliaup initialize >>>\nexport PATH="$HOME/.juliaup/bin:$PATH"\n# <<< juliaup initialize <<<\n' >> "$HOME/.bashrc"
+fi
+echo "Julia was successfully installed on your system."
