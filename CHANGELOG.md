@@ -25,6 +25,10 @@ Scenarios, containment and machine-readable reports.
   artifact when there are findings.
 - Case directories hold the effects journal and the paths a trial wrote outside its workspace, and
   `replay` reloads the scenario and the containment backend the case was recorded with.
+- An assignment from a command substitution, like `path=$(command -v curl)`, no longer records its first
+  option as an external call.
+- Real-world evaluation: scenarios for ten install scripts in `tests/realworld/`, recorded sessions and
+  draft reports for the four that do not recover in `docs/findings/`.
 
 ## v0.1.0 (not released)
 
