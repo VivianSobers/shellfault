@@ -285,6 +285,10 @@ A call through `command curl` reaches the stub too, and `command -v curl` prints
 its stub. Calls through `env`, `exec` or `xargs` reach the real command; containment keeps those off the
 network and out of the machine.
 
+A default stub applies only to a command that is installed, so a script that checks for one (`type -p
+brew`) takes the same branch as without shellfault; a scenario's stub applies whether or not the command is
+installed.
+
 `--allow curl` lets curl run for real; `--allow git` does the same for `git push`. A scenario's `stubs`
 entry replaces the default stub for that command. Case directories hold the journal of both runs in
 `effects.log`.

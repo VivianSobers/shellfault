@@ -277,13 +277,21 @@ __sf_stub_applies() {
   esac
 }
 
-# Replaces a command with its stub, under its name and every path PATH resolves it to.
+# Replaces a command with its stub, under its name and every path PATH resolves it to. A default stub is
+# defined only when the command is installed, so a script that checks for it (`type -p brew`) takes the
+# branch it would take without shellfault. A scenario's stub (it has a file in SF_STUBS_DIR) is always
+# defined.
 __sf_def_stub() {
   local __sf_name="$1"
   local __sf_cond="$2"
   case "$__sf_name" in
     ''|*[!A-Za-z0-9_.+-]*) return 0 ;;
   esac
+  if [ ! -f "$SF_STUBS_DIR/$__sf_name.scenario" ] && [ ! -f "$SF_STUBS_DIR/$__sf_name.bash" ] &&
+    [ ! -f "$SF_STUBS_DIR/$__sf_name.stdout" ] && [ ! -f "$SF_STUBS_DIR/$__sf_name.status" ] &&
+    ! type -P "$__sf_name" >/dev/null 2>&1; then
+    return 0
+  fi
   if [ -f "$SF_STUBS_DIR/$__sf_name.bash" ]; then
     # shellcheck disable=SC1090
     . "$SF_STUBS_DIR/$__sf_name.bash"

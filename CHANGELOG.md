@@ -10,7 +10,7 @@ Scenarios, containment and machine-readable reports.
 - Commands that act outside the workspace (`curl`, `ssh`, `systemctl`, `useradd`, `git push` and others)
   are stubbed by default and recorded in an effects journal; `--allow CMD` lets one through. Scenario
   stubs can script output and status or be Bash functions that keep state in the workspace. `command curl`
-  reaches the stub as well.
+  reaches the stub as well, and a default stub applies only to a command that is installed.
 - New verdicts: `DOUBLE` for an effect marked `once` that happened twice, and `ESCAPED` for writes outside
   the workspace.
 - Containment backends (`--contain`): `unshare` (Linux, default) with user, mount and network namespaces
