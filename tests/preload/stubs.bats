@@ -70,6 +70,43 @@ run_stubbed() {
   done
 }
 
+@test "a stubbed command run through command is journaled, not run" {
+  local script="$BATS_TEST_TMPDIR/script.sh"
+  mkscript "$script" \
+    "command curl -s https://h.example/c" \
+    "command -p curl https://h.example/p" \
+    "command -v curl > found" \
+    "command git status" \
+    "command git push origin main"
+
+  for bash_bin in $(get_bashes); do
+    rm -rf "${WORK:?}"/*
+    run_stubbed "$bash_bin" "$script" "curl git:push"
+    grep -q $'^curl\t-s https://h.example/c\t' "$TEST_CTL/effects.log"
+    grep -q $'^curl\thttps://h.example/p\t' "$TEST_CTL/effects.log"
+    grep -q $'^git\tpush origin main\t' "$TEST_CTL/effects.log"
+    # command -v still names the real command, and commands without a stub still run.
+    [ "$(cat "$WORK/found")" = "$BIN/curl" ]
+    [ "$(cat "$BATS_TEST_TMPDIR/real-calls")" = "git status" ]
+  done
+}
+
+@test "a bash stub can run the real command through command" {
+  local script="$BATS_TEST_TMPDIR/script.sh"
+  mkscript "$script" "git clone https://h.example/r.git"
+  cat > "$STUBS/git.bash" <<'STUB'
+git() {
+  command git local "$@"
+}
+STUB
+
+  for bash_bin in $(get_bashes); do
+    run_stubbed "$bash_bin" "$script" "git"
+    [ "$(cat "$BATS_TEST_TMPDIR/real-calls")" = "git local clone https://h.example/r.git" ]
+    [ "$(grep -c '^git' "$TEST_CTL/effects.log")" = "1" ]
+  done
+}
+
 @test "piped input is hashed" {
   local script="$BATS_TEST_TMPDIR/script.sh"
   mkscript "$script" "printf 'payload' | curl -d @- https://h.example"

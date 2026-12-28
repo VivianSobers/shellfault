@@ -291,9 +291,9 @@ __sf_def_stub() {
     local __sf_body
     __sf_body="$(declare -f "$__sf_name")"
     eval "__sf_user_stub__$__sf_name${__sf_body#"$__sf_name"}"
-    eval "__sf_stub__$__sf_name() { __sf_journal '$__sf_name' \"\$@\"; __sf_user_stub__$__sf_name \"\$@\"; }"
+    eval "__sf_stub__$__sf_name() { local __sf_in_stub=1; __sf_journal '$__sf_name' \"\$@\"; __sf_user_stub__$__sf_name \"\$@\"; }"
   else
-    eval "__sf_stub__$__sf_name() { if __sf_stub_applies '$__sf_cond' \"\$@\"; then __sf_stub_run '$__sf_name' \"\$@\"; else command '$__sf_name' \"\$@\"; fi; }"
+    eval "__sf_stub__$__sf_name() { local __sf_in_stub=1; if __sf_stub_applies '$__sf_cond' \"\$@\"; then __sf_stub_run '$__sf_name' \"\$@\"; else command '$__sf_name' \"\$@\"; fi; }"
   fi
   eval "$__sf_name() { __sf_stub__$__sf_name \"\$@\"; }"
   local __sf_path
@@ -507,6 +507,38 @@ __sf_trap() {
         ;;
     esac
   fi
+}
+
+# `command NAME` skips functions, so it would reach the real command past its stub. This routes it to the
+# stub. `command -v NAME` prints the path the command has without its stub (the name when it is not
+# installed, so the script still finds the stub). Inside a stub, `command` reaches the real command, so a
+# Bash stub can wrap it.
+command() {
+  if [ -z "${__sf_in_stub:-}" ]; then
+    if [ "$#" -eq 2 ] && [ "$1" = "-v" ] && declare -F "__sf_stub__${2##*/}" >/dev/null 2>&1; then
+      case "$2" in
+        */*) printf '%s\n' "$2" ;;
+        *) builtin type -P "$2" 2>/dev/null || printf '%s\n' "$2" ;;
+      esac
+      return 0
+    fi
+    local __sf_cn="${1-}" __sf_cs=1
+    if [ "$__sf_cn" = "-p" ]; then
+      __sf_cn="${2-}"
+      __sf_cs=2
+    fi
+    case "$__sf_cn" in
+      ''|-*) ;;
+      *)
+        if declare -F "__sf_stub__${__sf_cn##*/}" >/dev/null 2>&1; then
+          shift "$__sf_cs"
+          "__sf_stub__${__sf_cn##*/}" "$@"
+          return
+        fi
+        ;;
+    esac
+  fi
+  builtin command "$@"
 }
 
 if [ -n "${SF_STUBS:-}" ] && [ -n "${SF_STUBS_DIR:-}" ]; then

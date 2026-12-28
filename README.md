@@ -278,6 +278,10 @@ port snap flatpak docker podman kubectl helm useradd userdel usermod groupadd gr
 crontab sudo su doas mount umount reboot shutdown halt poweroff`, plus `rsync` to a remote target
 (`host:path`), `git push`, `npm publish`, `twine upload`, `gem push` and `cargo publish`.
 
+A call through `command curl` reaches the stub too, and `command -v curl` prints the path curl has without
+its stub. Calls through `env`, `exec` or `xargs` reach the real command; containment keeps those off the
+network and out of the machine.
+
 `--allow curl` lets curl run for real; `--allow git` does the same for `git push`. A scenario's `stubs`
 entry replaces the default stub for that command. Case directories hold the journal of both runs in
 `effects.log`.
