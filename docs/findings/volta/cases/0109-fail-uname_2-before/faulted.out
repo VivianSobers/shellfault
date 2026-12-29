@@ -1,0 +1,11 @@
+--- stdout
+--- stderr
+[1;32m  Installing[0m latest version of Volta (2.0.2)
+[1;32m    Checking[0m for existing Volta installation
+shellfault: injected failure of uname
+[1;31mError[0m: Releases for architectures other than x64 and arm are not currently supported.
+
+[1;31mError[0m: The current operating system (Linux) does not appear to be supported by Volta.
+
+[1;31mError[0m: Could not download Volta version '2.0.2'. See https://github.com/volta-cli/volta/releases for a list of available releases
+

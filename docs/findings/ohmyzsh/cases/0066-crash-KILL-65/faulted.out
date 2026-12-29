@@ -1,0 +1,9 @@
+--- stdout
+Cloning Oh My Zsh...
+branch 'master' set up to track 'origin/master'.
+/home/sfuser/out/ohmyzsh/session-20261228T113537Z/runs/trial-0066/ws
+
+--- stderr
+From file:///home/sfuser/out/ohmyzsh/session-20261228T113537Z/runs/trial-0066/ws/.sf-remotes/ohmyzsh/ohmyzsh
+ * [new branch]      master     -> origin/master
+Already on 'master'

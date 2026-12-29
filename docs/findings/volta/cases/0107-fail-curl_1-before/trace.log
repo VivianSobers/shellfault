@@ -1,0 +1,22 @@
+B	1	/home/sfuser/shellfault/tests/realworld/volta/volta-install.sh	349		return 0 2> /dev/null
+B	2	/home/sfuser/shellfault/tests/realworld/volta/volta-install.sh	352		version_to_install="latest"
+B	3	/home/sfuser/shellfault/tests/realworld/volta/volta-install.sh	355		should_run_setup="true"
+B	4	/home/sfuser/shellfault/tests/realworld/volta/volta-install.sh	358		install_dir="${VOLTA_HOME:-"$HOME/.volta"}"
+X	4	?
+B	5	/home/sfuser/shellfault/tests/realworld/volta/volta-install.sh	361		[ $# -gt 0 ]
+B	6	/home/sfuser/shellfault/tests/realworld/volta/volta-install.sh	395		install_version "$version_to_install" "$install_dir" "$should_run_setup"
+B	7	/home/sfuser/shellfault/tests/realworld/volta/volta-install.sh	194	install_version	install_version "$version_to_install" "$install_dir" "$should_run_setup"
+B	8	/home/sfuser/shellfault/tests/realworld/volta/volta-install.sh	195	install_version	local version_to_install="$1"
+B	9	/home/sfuser/shellfault/tests/realworld/volta/volta-install.sh	196	install_version	local install_dir="$2"
+B	10	/home/sfuser/shellfault/tests/realworld/volta/volta-install.sh	197	install_version	local should_run_setup="$3"
+B	11	/home/sfuser/shellfault/tests/realworld/volta/volta-install.sh	199	install_version	volta_home_is_ok
+B	12	/home/sfuser/shellfault/tests/realworld/volta/volta-install.sh	75	volta_home_is_ok,install_version	volta_home_is_ok
+B	13	/home/sfuser/shellfault/tests/realworld/volta/volta-install.sh	76	volta_home_is_ok,install_version	[ -n "${VOLTA_HOME-}" ]
+B	14	/home/sfuser/shellfault/tests/realworld/volta/volta-install.sh	81	volta_home_is_ok,install_version	return 0
+B	15	/home/sfuser/shellfault/tests/realworld/volta/volta-install.sh	203	install_version	case "$version_to_install" in 
+B	16	/home/sfuser/shellfault/tests/realworld/volta/volta-install.sh	205	install_version	local latest_version="$(get_latest_release)"
+B	16/1	/home/sfuser/shellfault/tests/realworld/volta/volta-install.sh	205	install_version	get_latest_release
+B	16/2	/home/sfuser/shellfault/tests/realworld/volta/volta-install.sh	9	get_latest_release,install_version	get_latest_release
+B	16/3	/home/sfuser/shellfault/tests/realworld/volta/volta-install.sh	10	get_latest_release,install_version	curl --silent "https://volta.sh/latest-version"
+X	16/3	curl
+F	16/3	fail	curl	1	before	1	--silent https://volta.sh/latest-version

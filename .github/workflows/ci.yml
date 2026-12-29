@@ -30,3 +30,5 @@ jobs:
       - uses: DeterminateSystems/magic-nix-cache-action@main
       - name: Run checks
         run: nix develop -c scripts/check.sh
+      - name: Run the flake package
+        run: nix run . -- --version | grep -F "shellfault 0.2.0"

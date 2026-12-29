@@ -1,0 +1,202 @@
+1	crash	PASS	KILL	1	install.sh:12	set -e	
+2	crash	PASS	KILL	2	install.sh:14	BINDIR="${BINDIR:-bin}"	
+3	crash	PASS	KILL	3	install.sh:15	TAGARG=latest	
+4	crash	PASS	KILL	4	install.sh:16	LOG_LEVEL=2	
+5	crash	PASS	KILL	5	install.sh:18	tmpdir="$(mktemp -d)"	
+6	crash	PASS	KILL	5/1	install.sh:18	mktemp -d	
+7	crash	PASS	KILL	6	install.sh:19	trap 'rm -rf -- "${tmpdir}"' EXIT	
+8	crash	PASS	KILL	7	install.sh:20	trap 'exit' INT TERM	
+9	crash	PASS	KILL	8	install.sh:385	main "${@}"	
+10	crash	PASS	KILL	9	install.sh:36	main "${@}"	
+11	crash	PASS	KILL	10	install.sh:37	parse_args "${@}"	
+12	crash	PASS	KILL	11	install.sh:113	parse_args "${@}"	
+13	crash	PASS	KILL	12	install.sh:114	getopts "b:dh?t:" arg	
+14	crash	PASS	KILL	13	install.sh:115	case "${arg}" in 	
+15	crash	PASS	KILL	14	install.sh:117	[ "${OPTARG}" = ".local/bin" ]	
+16	crash	PASS	KILL	15	install.sh:117	[ "${OPTARG}" = "./.local/bin" ]	
+17	crash	PASS	KILL	16	install.sh:120	BINDIR="${OPTARG}"	
+18	crash	PASS	KILL	17	install.sh:114	getopts "b:dh?t:" arg	
+19	crash	PASS	KILL	18	install.sh:38	shift "$((OPTIND - 1))"	
+20	crash	PASS	KILL	19	install.sh:40	GOOS="$(get_goos)"	
+21	crash	PASS	KILL	19/1	install.sh:40	get_goos	
+22	crash	PASS	KILL	19/2	install.sh:130	get_goos	
+23	crash	PASS	KILL	19/3	install.sh:131	os="$(uname -s | sed -e y/ABCDEFGHIJKLMNOPQRSTUVWXYZ/abcdefghijklmnopqrstuvwxyz/)"	
+24	crash	PASS	KILL	19/3/2	install.sh:131	sed -e y/ABCDEFGHIJKLMNOPQRSTUVWXYZ/abcdefghijklmnopqrstuvwxyz/	
+25	crash	PASS	KILL	19/4	install.sh:132	case "${os}" in 	
+26	crash	PASS	KILL	19/5	install.sh:135	case "$(uname -o | tr '[:upper:]' '[:lower:]')" in 	
+27	crash	PASS	KILL	19/5/2	install.sh:135	tr '[:upper:]' '[:lower:]'	
+28	crash	PASS	KILL	19/6	install.sh:137	goos="linux"	
+29	crash	PASS	KILL	19/7	install.sh:144	printf '%s' "${goos}"	
+30	crash	PASS	KILL	20	install.sh:41	GOARCH="$(get_goarch)"	
+31	crash	PASS	KILL	20/1	install.sh:41	get_goarch	
+32	crash	PASS	KILL	20/2	install.sh:147	get_goarch	
+33	crash	PASS	KILL	20/3	install.sh:148	arch="$(uname -m)"	
+34	crash	PASS	KILL	20/3/1	install.sh:148	uname -m	
+35	crash	PASS	KILL	20/4	install.sh:149	case "${arch}" in 	
+36	crash	PASS	KILL	20/5	install.sh:159	goarch="amd64"	
+37	crash	PASS	KILL	20/6	install.sh:162	printf '%s' "${goarch}"	
+38	crash	PASS	KILL	21	install.sh:42	check_goos_goarch "${GOOS}/${GOARCH}"	
+39	crash	PASS	KILL	22	install.sh:165	check_goos_goarch "${GOOS}/${GOARCH}"	
+40	crash	PASS	KILL	23	install.sh:166	case "${1}" in 	
+41	crash	PASS	KILL	24	install.sh:176	return 0	
+42	crash	PASS	KILL	25	install.sh:44	TAG="$(real_tag "${TAGARG}")"	
+43	crash	PASS	KILL	25/1	install.sh:44	real_tag "${TAGARG}"	
+44	crash	PASS	KILL	25/2	install.sh:241	real_tag "${TAGARG}"	
+45	crash	PASS	KILL	25/3	install.sh:242	tag="${1}"	
+46	crash	PASS	KILL	25/4	install.sh:243	log_debug "checking GitHub for tag ${tag}"	
+47	crash	PASS	KILL	25/5	install.sh:365	log_debug "checking GitHub for tag ${tag}"	
+48	crash	PASS	KILL	25/6	install.sh:366	[ 3 -le "${LOG_LEVEL}" ]	
+49	crash	PASS	KILL	25/8	install.sh:244	release_url="https://github.com/twpayne/chezmoi/releases/${tag}"	
+50	crash	PASS	KILL	25/9	install.sh:245	json="$(http_get "${release_url}" "Accept: application/json")"	
+51	crash	PASS	KILL	25/9/1	install.sh:245	http_get "${release_url}" "Accept: application/json"	
+52	crash	PASS	KILL	25/9/2	install.sh:259	http_get "${release_url}" "Accept: application/json"	
+53	crash	PASS	KILL	25/9/3	install.sh:260	tmpfile="$(mktemp)"	
+54	crash	PASS	KILL	25/9/3/1	install.sh:260	mktemp	
+55	crash	PASS	KILL	25/9/4	install.sh:261	http_download "${tmpfile}" "${1}" "${2}"	
+56	crash	PASS	KILL	25/9/5	install.sh:297	http_download "${tmpfile}" "${1}" "${2}"	
+57	crash	PASS	KILL	25/9/6	install.sh:298	log_debug "http_download ${2}"	
+58	crash	PASS	KILL	25/9/10	install.sh:299	is_command curl	
+59	crash	PASS	KILL	25/9/11	install.sh:361	is_command curl	
+60	crash	PASS	KILL	25/9/12	install.sh:362	type "${1}" > /dev/null 2>&1	
+61	crash	PASS	KILL	25/9/13	install.sh:300	http_download_curl "${@}"	
+62	crash	PASS	KILL	25/9/14	install.sh:270	http_download_curl "${@}"	
+63	crash	PASS	KILL	25/9/15	install.sh:271	local_file="${1}"	
+64	crash	PASS	KILL	25/9/16	install.sh:272	source_url="${2}"	
+65	crash	PASS	KILL	25/9/17	install.sh:273	header="${3}"	
+66	crash	PASS	KILL	25/9/18	install.sh:274	[ -z "${header}" ]	
+67	crash	PASS	KILL	25/9/19	install.sh:277	code="$(curl -w '%{http_code}' -fsSL -H "${header}" -o "${local_file}" "${source_url}")"	
+68	crash	PASS	KILL	25/9/19/1	install.sh:277	curl -w '%{http_code}' -fsSL -H "${header}" -o "${local_file}" "${source_url}"	
+69	crash	PASS	KILL	25/9/20	install.sh:279	[ "${code}" != "200" ]	
+70	crash	PASS	KILL	25/9/21	install.sh:283	return 0	
+71	crash	PASS	KILL	25/9/22	install.sh:301	return	
+72	crash	PASS	KILL	25/9/23	install.sh:265	body="$(cat "${tmpfile}")"	
+73	crash	PASS	KILL	25/9/23/1	install.sh:265	cat "${tmpfile}"	
+74	crash	PASS	KILL	25/9/24	install.sh:266	rm -f "${tmpfile}"	
+75	crash	PASS	KILL	25/9/25	install.sh:267	printf '%s\\n' "${body}"	
+76	crash	PASS	KILL	25/10	install.sh:246	[ -z "${json}" ]	
+77	crash	PASS	KILL	25/11	install.sh:250	real_tag="$(printf '%s\\n' "${json}" | tr -s '\\n' ' ' | sed 's/.*"tag_name":"//' | sed 's/".*//')"	
+78	crash	PASS	KILL	25/11/4	install.sh:250	sed 's/".*//'	
+79	crash	PASS	KILL	25/12	install.sh:251	[ -z "${real_tag}" ]	
+80	crash	PASS	KILL	25/13	install.sh:255	log_debug "found tag ${real_tag} for ${tag}"	
+81	crash	PASS	KILL	25/17	install.sh:256	printf '%s' "${real_tag}"	
+82	crash	PASS	KILL	26	install.sh:45	VERSION="${TAG#v}"	
+83	crash	PASS	KILL	27	install.sh:47	log_info "found chezmoi version ${VERSION} for ${TAGARG}/${GOOS}/${GOARCH}"	
+84	crash	PASS	KILL	28	install.sh:370	log_info "found chezmoi version ${VERSION} for ${TAGARG}/${GOOS}/${GOARCH}"	
+85	crash	PASS	KILL	29	install.sh:371	[ 2 -le "${LOG_LEVEL}" ]	
+86	crash	PASS	KILL	30	install.sh:372	printf 'info %s\\n' "${*}" 1>&2	
+87	crash	PASS	KILL	31	install.sh:49	BINSUFFIX=	
+88	crash	PASS	KILL	32	install.sh:50	FORMAT=tar.gz	
+89	crash	PASS	KILL	33	install.sh:51	GOOS_EXTRA=	
+90	crash	PASS	KILL	34	install.sh:52	case "${GOOS}" in 	
+91	crash	PASS	KILL	35	install.sh:54	case "${GOARCH}" in 	
+92	crash	PASS	KILL	36	install.sh:56	case "$(get_libc)" in 	
+93	crash	PASS	KILL	36/1	install.sh:56	get_libc	
+94	crash	PASS	KILL	36/2	install.sh:202	get_libc	
+95	crash	PASS	KILL	36/3	install.sh:203	is_command ldd	
+96	crash	PASS	KILL	36/6	install.sh:204	case "$(ldd --version 2>&1 | tr '[:upper:]' '[:lower:]')" in 	
+97	crash	PASS	KILL	36/6/2	install.sh:204	tr '[:upper:]' '[:lower:]'	
+98	crash	PASS	KILL	36/7	install.sh:209	minimum_glibc_version=2.35	
+99	crash	PASS	KILL	36/8	install.sh:210	glibc_version="$(ldd --version 2>&1 | awk '$1 == "ldd" { print $NF }')"	
+100	crash	PASS	KILL	36/8/2	install.sh:210	awk '$1 == "ldd" { print $NF }'	
+101	crash	PASS	KILL	36/9	install.sh:212	minimum_glibc_version_string="$(printf "%03d%03d" $(echo "${minimum_glibc_version}" | tr "." " "))"	
+102	crash	PASS	KILL	36/9/1/2	install.sh:212	tr "." " "	
+103	crash	PASS	KILL	36/10	install.sh:214	glibc_version_string="$(printf "%03d%03d" $(echo "${glibc_version}" | tr "." " "))"	
+104	crash	PASS	KILL	36/10/1/2	install.sh:214	tr "." " "	
+105	crash	PASS	KILL	36/11	install.sh:215	log_info "found glibc version ${glibc_version}"	
+106	crash	PASS	KILL	36/15	install.sh:216	[ "${glibc_version_string}" -lt "${minimum_glibc_version_string}" ]	
+107	crash	PASS	KILL	36/16	install.sh:220	printf glibc	
+108	crash	PASS	KILL	36/17	install.sh:221	return	
+109	crash	PASS	KILL	37	install.sh:58	GOOS_EXTRA="-glibc"	
+110	crash	PASS	KILL	38	install.sh:72	case "${GOARCH}" in 	
+111	crash	PASS	KILL	39	install.sh:75	arch="${GOARCH}"	
+112	crash	PASS	KILL	40	install.sh:79	NAME="chezmoi_${VERSION}_${GOOS}${GOOS_EXTRA}_${arch}"	
+113	crash	PASS	KILL	41	install.sh:80	TARBALL="${NAME}.${FORMAT}"	
+114	crash	PASS	KILL	42	install.sh:81	TARBALL_URL="https://github.com/twpayne/chezmoi/releases/download/${TAG}/${TARBALL}"	
+115	crash	PASS	KILL	43	install.sh:82	http_download "${tmpdir}/${TARBALL}" "${TARBALL_URL}"	
+116	crash	PASS	KILL	58	install.sh:275	code="$(curl -w '%{http_code}' -fsSL -o "${local_file}" "${source_url}")"	
+117	crash	PASS	KILL	62	install.sh:85	CHECKSUMS="chezmoi_${VERSION}_checksums.txt"	
+118	crash	PASS	KILL	63	install.sh:86	CHECKSUMS_URL="https://github.com/twpayne/chezmoi/releases/download/${TAG}/${CHECKSUMS}"	
+119	crash	PASS	KILL	64	install.sh:87	http_download "${tmpdir}/${CHECKSUMS}" "${CHECKSUMS_URL}"	
+120	crash	PASS	KILL	65	install.sh:297	http_download "${tmpdir}/${CHECKSUMS}" "${CHECKSUMS_URL}"	
+121	crash	PASS	KILL	66	install.sh:298	log_debug "http_download ${2}"	
+122	crash	PASS	KILL	67	install.sh:365	log_debug "http_download ${2}"	
+123	crash	PASS	KILL	69	install.sh:366	return 0	
+124	crash	PASS	KILL	70	install.sh:299	is_command curl	
+125	crash	PASS	KILL	73	install.sh:300	http_download_curl "${@}"	
+126	crash	PASS	KILL	74	install.sh:270	http_download_curl "${@}"	
+127	crash	PASS	KILL	75	install.sh:271	local_file="${1}"	
+128	crash	PASS	KILL	76	install.sh:272	source_url="${2}"	
+129	crash	PASS	KILL	77	install.sh:273	header="${3}"	
+130	crash	PASS	KILL	78	install.sh:274	[ -z "${header}" ]	
+131	crash	PASS	KILL	79/1	install.sh:275	curl -w '%{http_code}' -fsSL -o "${local_file}" "${source_url}"	
+132	crash	PASS	KILL	80	install.sh:279	[ "${code}" != "200" ]	
+133	crash	PASS	KILL	81	install.sh:283	return 0	
+134	crash	PASS	KILL	82	install.sh:301	return	
+135	crash	PASS	KILL	83	install.sh:90	hash_sha256_verify "${tmpdir}/${TARBALL}" "${tmpdir}/${CHECKSUMS}"	
+136	crash	PASS	KILL	84	install.sh:330	hash_sha256_verify "${tmpdir}/${TARBALL}" "${tmpdir}/${CHECKSUMS}"	
+137	crash	PASS	KILL	85	install.sh:331	target="${1}"	
+138	crash	PASS	KILL	86	install.sh:332	checksums="${2}"	
+139	crash	PASS	KILL	87	install.sh:333	basename="${target##*/}"	
+140	crash	PASS	KILL	88	install.sh:335	want="$(grep "${basename}\\$" "${checksums}" 2> /dev/null | tr '\\t' ' ' | cut -d ' ' -f 1)"	
+141	crash	PASS	KILL	88/3	install.sh:335	cut -d ' ' -f 1	
+142	crash	PASS	KILL	89	install.sh:336	[ -z "${want}" ]	
+143	crash	PASS	KILL	90	install.sh:341	got="$(hash_sha256 "${target}")"	
+144	crash	PASS	KILL	90/1	install.sh:341	hash_sha256 "${target}"	
+145	crash	PASS	KILL	90/2	install.sh:310	hash_sha256 "${target}"	
+146	crash	PASS	KILL	90/3	install.sh:311	target="${1}"	
+147	crash	PASS	KILL	90/4	install.sh:312	is_command sha256sum	
+148	crash	PASS	KILL	90/7	install.sh:313	hash="$(sha256sum "${target}")"	
+149	crash	PASS	KILL	90/7/1	install.sh:313	sha256sum "${target}"	
+150	crash	PASS	KILL	90/8	install.sh:314	printf '%s' "${hash}"	
+151	crash	PASS	KILL	90/9	install.sh:314	cut -d ' ' -f 1	
+152	crash	PASS	KILL	91	install.sh:342	[ "${want}" != "${got}" ]	
+153	crash	PASS	KILL	91/1	install.sh:92	cd -- "${tmpdir}"	
+154	crash	PASS	KILL	91/2	install.sh:92	untar "${TARBALL}"	
+155	crash	PASS	KILL	91/3	install.sh:348	untar "${TARBALL}"	
+156	crash	PASS	KILL	91/4	install.sh:349	tarball="${1}"	
+157	crash	PASS	KILL	91/5	install.sh:350	case "${tarball}" in 	
+158	crash	PASS	KILL	91/6	install.sh:351	tar -xzf "${tarball}"	
+159	crash	PASS	KILL	92	install.sh:95	[ ! -d "${BINDIR}" ]	
+160	crash	PASS	KILL	93	install.sh:96	mkdir -p "${BINDIR}"	
+161	crash	PASS	KILL	94	install.sh:98	BINARY="chezmoi${BINSUFFIX}"	
+162	crash	PASS	KILL	95	install.sh:99	cp "${tmpdir}/${BINARY}" "${BINDIR}/"	
+163	crash	PASS	KILL	96	install.sh:100	log_info "installed ${BINDIR}/${BINARY}"	
+164	crash	PASS	KILL	100	install.sh:102	is_command chezmoi	
+165	crash	PASS	KILL	101	install.sh:361	is_command chezmoi	
+166	crash	PASS	KILL	102	install.sh:362	type "${1}" > /dev/null 2>&1	
+167	crash	PASS	KILL	103	install.sh:103	log_info "add ${BINDIR} to your PATH to use chezmoi"	
+168	crash	PASS	KILL	104	install.sh:370	log_info "add ${BINDIR} to your PATH to use chezmoi"	
+169	crash	PASS	KILL	105	install.sh:371	[ 2 -le "${LOG_LEVEL}" ]	
+170	crash	PASS	KILL	106	install.sh:372	printf 'info %s\\n' "${*}" 1>&2	
+171	crash	PASS	KILL	107	install.sh:106	[ -n "${1+n}" ]	
+172	crash	PASS	KILL	109	install.sh:1	[ -n "${1+n}" ]	
+173	crash	PASS	KILL	end			
+174	fail	PASS	mktemp#1	5/1	install.sh:18	mktemp -d	
+175	fail	PASS	uname#1	19/3/1	install.sh:131	uname -s	
+176	fail	PASS	sed#1	19/3/2	install.sh:131	sed -e y/ABCDEFGHIJKLMNOPQRSTUVWXYZ/abcdefghijklmnopqrstuvwxyz/	
+177	fail	PASS	uname#2	19/5/1	install.sh:135	uname -o	
+178	fail	PASS	tr#1	19/5/2	install.sh:135	tr '[:upper:]' '[:lower:]'	
+179	fail	PASS	uname#3	20/3/1	install.sh:148	uname -m	
+180	fail	PASS	mktemp#2	25/9/3/1	install.sh:260	mktemp	
+181	fail	PASS	curl#1	25/9/19/1	install.sh:277	curl -w '%{http_code}' -fsSL -H "${header}" -o "${local_file}" "${source_url}"	
+182	fail	PASS	cat#1	25/9/23/1	install.sh:265	cat "${tmpfile}"	
+183	fail	PASS	rm#1	25/9/24	install.sh:266	rm -f "${tmpfile}"	
+184	fail	PASS	tr#2	25/11/2	install.sh:250	tr -s '\\n' ' '	
+185	fail	PASS	sed#2	25/11/3	install.sh:250	sed 's/.*"tag_name":"//'	
+186	fail	PASS	sed#3	25/11/4	install.sh:250	sed 's/".*//'	
+187	fail	PASS	ldd#1	36/6/1	install.sh:204	ldd --version 2>&1	
+188	fail	PASS	tr#3	36/6/2	install.sh:204	tr '[:upper:]' '[:lower:]'	
+189	fail	PASS	ldd#2	36/8/1	install.sh:210	ldd --version 2>&1	
+190	fail	PASS	awk#1	36/8/2	install.sh:210	awk '$1 == "ldd" { print $NF }'	
+191	fail	PASS	tr#4	36/9/1/2	install.sh:212	tr "." " "	
+192	fail	PASS	tr#5	36/10/1/2	install.sh:214	tr "." " "	
+193	fail	PASS	curl#2	58/1	install.sh:275	curl -w '%{http_code}' -fsSL -o "${local_file}" "${source_url}"	
+194	fail	PASS	curl#3	79/1	install.sh:275	curl -w '%{http_code}' -fsSL -o "${local_file}" "${source_url}"	
+195	fail	PASS	grep#1	88/1	install.sh:335	grep "${basename}\\$" "${checksums}" 2> /dev/null	
+196	fail	PASS	tr#6	88/2	install.sh:335	tr '\\t' ' '	
+197	fail	PASS	cut#1	88/3	install.sh:335	cut -d ' ' -f 1	
+198	fail	PASS	sha256sum#1	90/7/1	install.sh:313	sha256sum "${target}"	
+199	fail	PASS	cut#2	90/9	install.sh:314	cut -d ' ' -f 1	
+200	fail	PASS	tar#1	91/6	install.sh:351	tar -xzf "${tarball}"	
+201	fail	PASS	mkdir#1	93	install.sh:96	mkdir -p "${BINDIR}"	
+202	fail	PASS	cp#1	95	install.sh:99	cp "${tmpdir}/${BINARY}" "${BINDIR}/"	

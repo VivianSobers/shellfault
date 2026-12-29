@@ -1,0 +1,15 @@
+#!/bin/sh
+# Stands in for the pnpm binary: `setup` copies itself to PNPM_HOME and adds PNPM_HOME to ~/.bashrc once,
+# the way the real one does.
+case "$1" in
+  setup)
+    home="${PNPM_HOME:-${XDG_DATA_HOME:-$HOME/.local/share}/pnpm}"
+    mkdir -p "$home"
+    cp "$0" "$home/pnpm"
+    if ! grep -q 'PNPM_HOME' "$HOME/.bashrc" 2>/dev/null; then
+      printf '\n# pnpm\nexport PNPM_HOME="%s"\nexport PATH="$PNPM_HOME:$PATH"\n# pnpm end\n' "$home" >> "$HOME/.bashrc"
+    fi
+    echo "Appended new lines to $HOME/.bashrc" ;;
+  --version) echo "10.20.0" ;;
+  *) echo "pnpm $*" ;;
+esac

@@ -1,0 +1,6 @@
+# faulted run
+git	init	/home/sfuser/out/rbenv/session-20261228T113916Z/runs/trial-0014/ws/.sf-home/.rbenv	-
+git	remote add -f -t master origin https://github.com/rbenv/rbenv.git	/home/sfuser/out/rbenv/session-20261228T113916Z/runs/trial-0014/ws/.sf-home/.rbenv	-
+# recovery run
+git	init	/home/sfuser/out/rbenv/session-20261228T113916Z/runs/trial-0014/ws/.sf-home/.rbenv	-
+git	remote add -f -t master origin https://github.com/rbenv/rbenv.git	/home/sfuser/out/rbenv/session-20261228T113916Z/runs/trial-0014/ws/.sf-home/.rbenv	-

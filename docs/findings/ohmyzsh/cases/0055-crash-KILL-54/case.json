@@ -1,0 +1,173 @@
+{
+  "shellfault_version": "0.2.0",
+  "git_commit": "e149734",
+  "bash_path": "/usr/bin/bash",
+  "bash_version": "5.2.21(1)-release",
+  "os": "Linux",
+  "kernel": "6.18.44-fc-v5796",
+  "machine": "x86_64",
+  "scenario_sha256": "a65c39ce945bc89368626b6f58452ad9b45e973a1d5c915077bae175a696e256",
+  "scenario": "/home/sfuser/shellfault/tests/realworld/ohmyzsh/shellfault.lua",
+  "allow": [],
+  "contain": "unshare",
+  "image": null,
+  "number": 55,
+  "mode": "crash",
+  "verdict": "STUCK",
+  "signal": "KILL",
+  "failure": null,
+  "boundary_id": "54",
+  "file": "/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh",
+  "line": 333,
+  "functions": "setup_ohmyzsh",
+  "command": "git config fsck.zeroPaddedFilemode ignore",
+  "faulted_exit": "signal 9",
+  "recovery_exit": "exit 1",
+  "script": "/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh",
+  "args": [],
+  "fixture": "/home/sfuser/shellfault/tests/realworld/ohmyzsh/fixture",
+  "seed": 1,
+  "sample_seed": null,
+  "timeout_s": 60,
+  "grace_ms": 2000,
+  "changes": [
+    {
+      "what": "content",
+      "path": ".sf-home/.oh-my-zsh/.git/config"
+    },
+    {
+      "what": "removed",
+      "path": ".sf-home/.oh-my-zsh/.git/objects/21"
+    },
+    {
+      "what": "removed",
+      "path": ".sf-home/.oh-my-zsh/.git/objects/21/6a3941047e43e4549425d4c8f96439a995c25f"
+    },
+    {
+      "what": "removed",
+      "path": ".sf-home/.oh-my-zsh/.git/objects/5b"
+    },
+    {
+      "what": "removed",
+      "path": ".sf-home/.oh-my-zsh/.git/objects/5b/ee0acf62fcfac632884429f7f989a4f94121b2"
+    },
+    {
+      "what": "removed",
+      "path": ".sf-home/.oh-my-zsh/.git/objects/5c"
+    },
+    {
+      "what": "removed",
+      "path": ".sf-home/.oh-my-zsh/.git/objects/5c/9485f61606bd47d908876607f7d7a7e051f5fb"
+    },
+    {
+      "what": "removed",
+      "path": ".sf-home/.oh-my-zsh/.git/objects/a2"
+    },
+    {
+      "what": "removed",
+      "path": ".sf-home/.oh-my-zsh/.git/objects/a2/b287df6fa78a99f7c7c9a06546ba8a6bac3947"
+    },
+    {
+      "what": "removed",
+      "path": ".sf-home/.oh-my-zsh/.git/objects/ca"
+    },
+    {
+      "what": "removed",
+      "path": ".sf-home/.oh-my-zsh/.git/objects/ca/f28e763e4b47502c35c9319fc29e88264a0791"
+    },
+    {
+      "what": "removed",
+      "path": ".sf-home/.oh-my-zsh/.git/objects/e3"
+    },
+    {
+      "what": "removed",
+      "path": ".sf-home/.oh-my-zsh/.git/objects/e3/5756d9fdb59c7529346f9def43ecaf4d5b635e"
+    },
+    {
+      "what": "removed",
+      "path": ".sf-home/.oh-my-zsh/.git/refs/heads/master"
+    },
+    {
+      "what": "removed",
+      "path": ".sf-home/.oh-my-zsh/.git/refs/remotes"
+    },
+    {
+      "what": "removed",
+      "path": ".sf-home/.oh-my-zsh/.git/refs/remotes/origin"
+    },
+    {
+      "what": "removed",
+      "path": ".sf-home/.oh-my-zsh/.git/refs/remotes/origin/master"
+    },
+    {
+      "what": "removed",
+      "path": ".sf-home/.oh-my-zsh/.git/shallow"
+    },
+    {
+      "what": "removed",
+      "path": ".sf-home/.oh-my-zsh/oh-my-zsh.sh"
+    },
+    {
+      "what": "removed",
+      "path": ".sf-home/.oh-my-zsh/templates"
+    },
+    {
+      "what": "removed",
+      "path": ".sf-home/.oh-my-zsh/templates/minimal.zshrc"
+    },
+    {
+      "what": "removed",
+      "path": ".sf-home/.oh-my-zsh/templates/zshrc.zsh-template"
+    },
+    {
+      "what": "content",
+      "path": ".sf-home/.zshrc"
+    },
+    {
+      "what": "removed",
+      "path": ".sf-home/.zshrc.pre-oh-my-zsh"
+    }
+  ],
+  "environment": [
+    {
+      "name": "HOME",
+      "value": "/home/sfuser"
+    },
+    {
+      "name": "LANG",
+      "value": "C.UTF-8"
+    },
+    {
+      "name": "OLDPWD",
+      "value": "/home/user/shellfault"
+    },
+    {
+      "name": "PATH",
+      "value": "/usr/local/bin:/usr/bin:/bin"
+    },
+    {
+      "name": "PWD",
+      "value": "/home/sfuser/shellfault/tests/realworld/ohmyzsh"
+    },
+    {
+      "name": "SF_STUBS",
+      "value": "curl wget ssh scp sftp rsync:remote systemctl service launchctl apt-get apt dpkg dnf yum rpm zypper pacman apk brew port snap flatpak docker podman kubectl helm useradd userdel usermod groupadd groupdel passwd chpasswd crontab sudo su doas mount umount reboot shutdown halt poweroff npm:publish twine:upload gem:push cargo:publish git zsh"
+    },
+    {
+      "name": "SF_STUBS_DIR",
+      "value": "/home/sfuser/out/ohmyzsh/session-20261228T113537Z/stubs"
+    },
+    {
+      "name": "SHLVL",
+      "value": "0"
+    },
+    {
+      "name": "USER",
+      "value": "sfuser"
+    },
+    {
+      "name": "_",
+      "value": "/home/sfuser/sf"
+    }
+  ]
+}

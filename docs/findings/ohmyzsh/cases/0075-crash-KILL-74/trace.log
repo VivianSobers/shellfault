@@ -1,0 +1,89 @@
+B	1	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	42		set -e
+B	2	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	48		USER=${USER:-$(id -u -n)}
+B	3	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	52		[ -z "$HOME" ]
+B	4	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	80		custom_zsh=${ZSH:+yes}
+B	5	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	84		zdot="${ZDOTDIR:-$HOME}"
+B	6	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	89		[ -n "$ZDOTDIR" ]
+B	7	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	92		ZSH="${ZSH:-$HOME/.oh-my-zsh}"
+B	8	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	95		REPO=${REPO:-ohmyzsh/ohmyzsh}
+B	9	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	96		REMOTE=${REMOTE:-https://github.com/${REPO}.git}
+B	10	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	97		BRANCH=${BRANCH:-master}
+B	11	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	100		CHSH=${CHSH:-yes}
+B	12	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	101		RUNZSH=${RUNZSH:-yes}
+B	13	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	102		KEEP_ZSHRC=${KEEP_ZSHRC:-no}
+B	14	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	103		OVERWRITE_CONFIRMATION=${OVERWRITE_CONFIRMATION:-yes}
+B	15	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	142		[ -t 1 ]
+B	16	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	605		main "$@"
+B	17	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	539		main "$@"
+B	18	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	541		[ ! -t 0 ]
+B	19	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	542		RUNZSH=no
+B	20	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	543		CHSH=no
+B	21	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	544		OVERWRITE_CONFIRMATION=no
+B	22	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	548		[ $# -gt 0 ]
+B	23	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	557		setup_color
+B	24	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	264	setup_color	setup_color
+B	25	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	266	setup_color	is_tty
+B	26	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	147	is_tty,setup_color	is_tty
+B	27	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	148	is_tty,setup_color	false
+B	28	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	267	setup_color	FMT_RAINBOW=""
+B	29	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	268	setup_color	FMT_RED=""
+B	30	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	269	setup_color	FMT_GREEN=""
+B	31	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	270	setup_color	FMT_YELLOW=""
+B	32	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	271	setup_color	FMT_BLUE=""
+B	33	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	272	setup_color	FMT_BOLD=""
+B	34	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	273	setup_color	FMT_RESET=""
+B	35	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	274	setup_color	return
+B	36	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	559		command_exists zsh
+B	37	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	106	command_exists	command_exists zsh
+B	38	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	107	command_exists	command -v "$@" > /dev/null 2>&1
+B	39	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	564		[ -d "$ZSH" ]
+B	40	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	587		[ -n "$ZDOTDIR" ]
+B	41	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	591		setup_ohmyzsh
+B	42	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	307	setup_ohmyzsh	setup_ohmyzsh
+B	43	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	313	setup_ohmyzsh	umask g-w,o-w
+B	44	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	315	setup_ohmyzsh	echo "${FMT_BLUE}Cloning Oh My Zsh...${FMT_RESET}"
+B	45	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	317	setup_ohmyzsh	command_exists git
+B	46	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	106	command_exists,setup_ohmyzsh	command_exists git
+B	47	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	107	command_exists,setup_ohmyzsh	command -v "$@" > /dev/null 2>&1
+B	48	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	322	setup_ohmyzsh	ostype=$(uname)
+B	48/1	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	322	setup_ohmyzsh	uname
+X	48/1	uname
+B	49	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	323	setup_ohmyzsh	[ -z "${ostype%CYGWIN*}" ]
+B	50	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	330	setup_ohmyzsh	git init --quiet "$ZSH"
+X	50	git
+B	51	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	330	setup_ohmyzsh	cd "$ZSH"
+B	52	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	331	setup_ohmyzsh	git config core.eol lf
+X	52	git
+B	53	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	332	setup_ohmyzsh	git config core.autocrlf false
+X	53	git
+B	54	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	333	setup_ohmyzsh	git config fsck.zeroPaddedFilemode ignore
+X	54	git
+B	55	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	334	setup_ohmyzsh	git config fetch.fsck.zeroPaddedFilemode ignore
+X	55	git
+B	56	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	335	setup_ohmyzsh	git config receive.fsck.zeroPaddedFilemode ignore
+X	56	git
+B	57	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	336	setup_ohmyzsh	git config oh-my-zsh.remote origin
+X	57	git
+B	58	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	337	setup_ohmyzsh	git config oh-my-zsh.branch "$BRANCH"
+X	58	git
+B	59	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	338	setup_ohmyzsh	git remote add origin "$REMOTE"
+X	59	git
+B	60	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	339	setup_ohmyzsh	git fetch --depth=1 origin
+X	60	git
+B	61	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	340	setup_ohmyzsh	git checkout -b "$BRANCH" "origin/$BRANCH"
+X	61	git
+B	62	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	349	setup_ohmyzsh	cd -
+B	63	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	351	setup_ohmyzsh	echo
+B	64	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	592		setup_zshrc
+B	65	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	354	setup_zshrc	setup_zshrc
+B	66	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	358	setup_zshrc	echo "${FMT_BLUE}Looking for an existing zsh config...${FMT_RESET}"
+B	67	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	361	setup_zshrc	OLD_ZSHRC="$zdot/.zshrc.pre-oh-my-zsh"
+B	68	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	362	setup_zshrc	[ -f "$zdot/.zshrc" ]
+B	69	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	364	setup_zshrc	[ "$KEEP_ZSHRC" = yes ]
+B	70	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	369	setup_zshrc	[ "$OVERWRITE_CONFIRMATION" != "no" ]
+B	71	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	387	setup_zshrc	[ -e "$OLD_ZSHRC" ]
+B	72	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	399	setup_zshrc	echo "${FMT_GREEN}Backing up to ${OLD_ZSHRC}${FMT_RESET}"
+B	73	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	400	setup_zshrc	mv "$zdot/.zshrc" "$OLD_ZSHRC"
+X	73	mv
+B	74	/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh	403	setup_zshrc	echo "${FMT_GREEN}Using the Oh My Zsh template file and adding it to $zdot/.zshrc.${FMT_RESET}"
+F	74	crash	KILL

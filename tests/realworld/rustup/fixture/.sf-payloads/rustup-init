@@ -1,0 +1,11 @@
+#!/bin/sh
+# Stands in for the rustup-init binary: creates ~/.cargo/bin and ~/.cargo/env, and sources the env file
+# from ~/.profile once, the way the real installer does with -y.
+mkdir -p "$HOME/.cargo/bin"
+printf '#!/bin/sh\necho "rustup $*"\n' > "$HOME/.cargo/bin/rustup"
+chmod 755 "$HOME/.cargo/bin/rustup"
+printf '#!/bin/sh\ncase ":${PATH}:" in *:"$HOME/.cargo/bin":*) ;; *) export PATH="$HOME/.cargo/bin:$PATH" ;; esac\n' > "$HOME/.cargo/env"
+if ! grep -q '.cargo/env' "$HOME/.profile" 2>/dev/null; then
+  printf '. "$HOME/.cargo/env"\n' >> "$HOME/.profile"
+fi
+echo "Rust is installed now. Great!"

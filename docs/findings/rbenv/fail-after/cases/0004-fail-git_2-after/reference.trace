@@ -1,0 +1,55 @@
+B	1	/home/sfuser/shellfault/tests/realworld/rbenv/rbenv-installer	2		set -e
+B	2	/home/sfuser/shellfault/tests/realworld/rbenv/rbenv-installer	4		homebrew=
+B	3	/home/sfuser/shellfault/tests/realworld/rbenv/rbenv-installer	5		type -p brew > /dev/null
+B	4	/home/sfuser/shellfault/tests/realworld/rbenv/rbenv-installer	7		type -p git > /dev/null
+B	5	/home/sfuser/shellfault/tests/realworld/rbenv/rbenv-installer	14		rbenv="$(command -v rbenv ~/.rbenv/bin/rbenv | head -1)"
+B	5/1	/home/sfuser/shellfault/tests/realworld/rbenv/rbenv-installer	14		command -v rbenv ~/.rbenv/bin/rbenv
+B	5/2	/home/sfuser/shellfault/tests/realworld/rbenv/rbenv-installer	14		head -1
+X	5/2	head
+B	6	/home/sfuser/shellfault/tests/realworld/rbenv/rbenv-installer	16		[ -n "$rbenv" ]
+B	7	/home/sfuser/shellfault/tests/realworld/rbenv/rbenv-installer	34		[ -n "$homebrew" ]
+B	8	/home/sfuser/shellfault/tests/realworld/rbenv/rbenv-installer	40		echo "Installing rbenv with git..."
+B	9	/home/sfuser/shellfault/tests/realworld/rbenv/rbenv-installer	41		mkdir -p ~/.rbenv
+X	9	mkdir
+B	10	/home/sfuser/shellfault/tests/realworld/rbenv/rbenv-installer	42		cd ~/.rbenv
+B	11	/home/sfuser/shellfault/tests/realworld/rbenv/rbenv-installer	43		git init
+X	11	git
+B	12	/home/sfuser/shellfault/tests/realworld/rbenv/rbenv-installer	44		git remote add -f -t master origin https://github.com/rbenv/rbenv.git
+X	12	git
+B	13	/home/sfuser/shellfault/tests/realworld/rbenv/rbenv-installer	45		git checkout -b master origin/master
+X	13	git
+B	14	/home/sfuser/shellfault/tests/realworld/rbenv/rbenv-installer	46		rbenv=~/.rbenv/bin/rbenv
+B	15	/home/sfuser/shellfault/tests/realworld/rbenv/rbenv-installer	50		rbenv_root="$("$rbenv" root)"
+B	15/1	/home/sfuser/shellfault/tests/realworld/rbenv/rbenv-installer	50		"$rbenv" root
+X	15/1	?
+B	16	/home/sfuser/shellfault/tests/realworld/rbenv/rbenv-installer	51		ruby_build="$(command -v "$rbenv_root"/plugins/*/bin/rbenv-install rbenv-install | head -1)"
+B	16/1	/home/sfuser/shellfault/tests/realworld/rbenv/rbenv-installer	51		command -v "$rbenv_root"/plugins/*/bin/rbenv-install rbenv-install
+B	16/2	/home/sfuser/shellfault/tests/realworld/rbenv/rbenv-installer	51		head -1
+X	16/2	head
+B	17	/home/sfuser/shellfault/tests/realworld/rbenv/rbenv-installer	53		echo
+B	18	/home/sfuser/shellfault/tests/realworld/rbenv/rbenv-installer	54		[ -n "$ruby_build" ]
+B	19	/home/sfuser/shellfault/tests/realworld/rbenv/rbenv-installer	67		[ -n "$homebrew" ]
+B	20	/home/sfuser/shellfault/tests/realworld/rbenv/rbenv-installer	72		echo "Installing ruby-build with git..."
+B	21	/home/sfuser/shellfault/tests/realworld/rbenv/rbenv-installer	73		mkdir -p "${rbenv_root}/plugins"
+X	21	mkdir
+B	22	/home/sfuser/shellfault/tests/realworld/rbenv/rbenv-installer	74		git clone https://github.com/rbenv/ruby-build.git "${rbenv_root}/plugins/ruby-build"
+X	22	git
+B	23	/home/sfuser/shellfault/tests/realworld/rbenv/rbenv-installer	79		mkdir -p "${rbenv_root}/cache"
+X	23	mkdir
+B	24	/home/sfuser/shellfault/tests/realworld/rbenv/rbenv-installer	82		shell="$(ps -p "$PPID" -o 'args=' 2> /dev/null || true)"
+B	24/1	/home/sfuser/shellfault/tests/realworld/rbenv/rbenv-installer	82		ps -p "$PPID" -o 'args=' 2> /dev/null
+X	24/1	ps
+B	25	/home/sfuser/shellfault/tests/realworld/rbenv/rbenv-installer	83		shell="${shell%% *}"
+B	26	/home/sfuser/shellfault/tests/realworld/rbenv/rbenv-installer	84		shell="${shell##-}"
+B	27	/home/sfuser/shellfault/tests/realworld/rbenv/rbenv-installer	85		shell="${shell:-$SHELL}"
+B	28	/home/sfuser/shellfault/tests/realworld/rbenv/rbenv-installer	86		shell="${shell##*/}"
+B	29	/home/sfuser/shellfault/tests/realworld/rbenv/rbenv-installer	88		case "$shell" in 
+B	30	/home/sfuser/shellfault/tests/realworld/rbenv/rbenv-installer	94		shell=bash
+B	31	/home/sfuser/shellfault/tests/realworld/rbenv/rbenv-installer	98		echo
+B	32	/home/sfuser/shellfault/tests/realworld/rbenv/rbenv-installer	99		echo "Setting up your shell with \\`rbenv init $shell' ..."
+B	33	/home/sfuser/shellfault/tests/realworld/rbenv/rbenv-installer	100		"$rbenv" init "$shell"
+X	33	?
+B	34	/home/sfuser/shellfault/tests/realworld/rbenv/rbenv-installer	102		echo
+B	35	/home/sfuser/shellfault/tests/realworld/rbenv/rbenv-installer	103		echo "All done! After reloading your terminal window, rbenv should be good to go."
+B	36	/home/sfuser/shellfault/tests/realworld/rbenv/rbenv-installer	1		echo "All done! After reloading your terminal window, rbenv should be good to go."
+E	36	0

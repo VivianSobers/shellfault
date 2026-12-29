@@ -1,0 +1,38 @@
+1	crash	PASS	KILL	1	install.sh:5	set -e	
+2	crash	PASS	KILL	2	install.sh:7	command -v unzip > /dev/null	
+3	crash	PASS	KILL	3	install.sh:12	[ "$OS" = "Windows_NT" ]	
+4	crash	PASS	KILL	4	install.sh:15	case $(uname -sm) in 	
+5	crash	PASS	KILL	4/1	install.sh:15	uname -sm	
+6	crash	PASS	KILL	5	install.sh:19	target="x86_64-unknown-linux-gnu"	
+7	crash	PASS	KILL	6	install.sh:39	should_run_shell_setup=false	
+8	crash	PASS	KILL	7	install.sh:66	[ -z "$deno_version" ]	
+9	crash	PASS	KILL	8	install.sh:67	deno_version="$(curl -s https://dl.deno.land/release-latest.txt)"	
+10	crash	PASS	KILL	8/1	install.sh:67	curl -s https://dl.deno.land/release-latest.txt	
+11	crash	PASS	KILL	9	install.sh:75	case "$deno_version" in 	
+12	crash	PASS	KILL	10	install.sh:77	deno_uri="https://github.com/denoland/deno/releases/download/${deno_version}/deno-${target}.zip"	
+13	crash	PASS	KILL	11	install.sh:79	deno_install="${DENO_INSTALL:-$HOME/.deno}"	
+14	crash	PASS	KILL	12	install.sh:80	bin_dir="$deno_install/bin"	
+15	crash	PASS	KILL	13	install.sh:81	exe="$bin_dir/deno"	
+16	crash	PASS	KILL	14	install.sh:83	[ ! -d "$bin_dir" ]	
+17	crash	PASS	KILL	15	install.sh:84	mkdir -p "$bin_dir"	
+18	crash	PASS	KILL	16	install.sh:87	curl --fail --location --progress-bar --output "$exe.zip" "$deno_uri"	
+19	crash	PASS	KILL	17	install.sh:88	command -v unzip > /dev/null	
+20	crash	PASS	KILL	18	install.sh:89	unzip -d "$bin_dir" -o "$exe.zip"	
+21	crash	PASS	KILL	19	install.sh:93	chmod +x "$exe"	
+22	crash	PASS	KILL	20	install.sh:94	rm "$exe.zip"	
+23	crash	PASS	KILL	21	install.sh:95	$exe eval 'const [major, minor] = Deno.version.deno.split(".").map(Number); if (major < 2 || (major === 2 && minor < 6)) Deno.exit(1)'	
+24	crash	PASS	KILL	22	install.sh:100	echo "Deno was installed successfully to $exe"	
+25	crash	PASS	KILL	23	install.sh:107	[ -z "$CI" ]	
+26	crash	PASS	KILL	25	install.sh:107	$should_run_shell_setup	
+27	crash	PASS	KILL	26	install.sh:122	command -v deno > /dev/null	
+28	crash	PASS	KILL	27	install.sh:125	echo "Run '$exe --help' to get started"	
+29	crash	PASS	KILL	28	install.sh:127	echo	
+30	crash	PASS	KILL	29	install.sh:128	echo "Stuck? Join our Discord https://discord.gg/deno"	
+31	crash	PASS	KILL	end			
+32	fail	PASS	uname#1	4/1	install.sh:15	uname -sm	
+33	fail	PASS	curl#1	8/1	install.sh:67	curl -s https://dl.deno.land/release-latest.txt	
+34	fail	PASS	mkdir#1	15	install.sh:84	mkdir -p "$bin_dir"	
+35	fail	PASS	curl#2	16	install.sh:87	curl --fail --location --progress-bar --output "$exe.zip" "$deno_uri"	
+36	fail	PASS	unzip#1	18	install.sh:89	unzip -d "$bin_dir" -o "$exe.zip"	
+37	fail	PASS	chmod#1	19	install.sh:93	chmod +x "$exe"	
+38	fail	PASS	rm#1	20	install.sh:94	rm "$exe.zip"	

@@ -1,0 +1,11 @@
+#!/bin/sh
+# Stands in for volta: `setup` adds Volta to ~/.bashrc once, the way the real one edits the profile.
+case "$1" in
+  --version) echo "2.0.2" ;;
+  setup)
+    if ! grep -q 'VOLTA_HOME' "$HOME/.bashrc" 2>/dev/null; then
+      printf '\nexport VOLTA_HOME="$HOME/.volta"\nexport PATH="$VOLTA_HOME/bin:$PATH"\n' >> "$HOME/.bashrc"
+    fi
+    echo "success: Setup complete. Open a new terminal to start using Volta!" ;;
+  *) echo "volta $*" ;;
+esac

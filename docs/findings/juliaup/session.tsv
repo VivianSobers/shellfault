@@ -1,0 +1,12 @@
+meta	script	/home/sfuser/shellfault/tests/realworld/juliaup/juliaup-init.sh
+meta	version	0.2.0
+meta	contain	unshare
+line	contain: unshare (not covered: /dev, /home, /mnt, /opt, /proc, /run, /sys)
+line	baseline ok: 198 crash points, 5 external commands
+rows	crash
+line	crash: 199 trials: 199 PASS
+line	skipped: 69 boundaries not first or last on their line, 0 ambiguous
+rows	fail
+line	fail (before): 17 trials: 12 PASS, 5 DIVERGED
+line	skipped: 3 calls not first or last of their command on their line, 16 ambiguous
+line	findings: 0 (cases in /home/sfuser/out/juliaup/session-20261228T113716Z/cases)

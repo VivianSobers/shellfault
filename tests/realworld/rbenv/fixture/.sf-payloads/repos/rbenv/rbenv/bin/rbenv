@@ -1,0 +1,6 @@
+#!/bin/sh
+# Stands in for rbenv: `root` prints the install directory, everything else what it was asked to do.
+case "$1" in
+  root) echo "$HOME/.rbenv" ;;
+  *) echo "rbenv $*" ;;
+esac

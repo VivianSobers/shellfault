@@ -1,0 +1,6 @@
+url: https://github.com/rust-lang/rustup/blob/8a5817139a439da992c1e28a65fb3fd94352dae0/rustup-init.sh
+raw: https://raw.githubusercontent.com/rust-lang/rustup/8a5817139a439da992c1e28a65fb3fd94352dae0/rustup-init.sh
+commit: 8a5817139a439da992c1e28a65fb3fd94352dae0
+file: rustup-init.sh
+sha256: b29d1c46eb82164b68c9ee7aea8a2d4fa4d4f648a13721eefa8c77327aac2f27
+license: MIT or Apache-2.0 (LICENSE is the MIT text)

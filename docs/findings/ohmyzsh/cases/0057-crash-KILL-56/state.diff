@@ -1,0 +1,50 @@
+content .sf-home/.oh-my-zsh/.git/config
+--- reference/.sf-home/.oh-my-zsh/.git/config
++++ recovered/.sf-home/.oh-my-zsh/.git/config
+@@ -9,14 +9,3 @@
+ 	zeroPaddedFilemode = ignore
+ [fetch "fsck"]
+ 	zeroPaddedFilemode = ignore
+-[receive "fsck"]
+-	zeroPaddedFilemode = ignore
+-[oh-my-zsh]
+-	remote = origin
+-	branch = master
+-[remote "origin"]
+-	url = https://github.com/ohmyzsh/ohmyzsh.git
+-	fetch = +refs/heads/*:refs/remotes/origin/*
+-[branch "master"]
+-	remote = origin
+-	merge = refs/heads/master
+removed .sf-home/.oh-my-zsh/.git/objects/21
+removed .sf-home/.oh-my-zsh/.git/objects/21/6a3941047e43e4549425d4c8f96439a995c25f
+removed .sf-home/.oh-my-zsh/.git/objects/5b
+removed .sf-home/.oh-my-zsh/.git/objects/5b/ee0acf62fcfac632884429f7f989a4f94121b2
+removed .sf-home/.oh-my-zsh/.git/objects/5c
+removed .sf-home/.oh-my-zsh/.git/objects/5c/9485f61606bd47d908876607f7d7a7e051f5fb
+removed .sf-home/.oh-my-zsh/.git/objects/a2
+removed .sf-home/.oh-my-zsh/.git/objects/a2/b287df6fa78a99f7c7c9a06546ba8a6bac3947
+removed .sf-home/.oh-my-zsh/.git/objects/ca
+removed .sf-home/.oh-my-zsh/.git/objects/ca/f28e763e4b47502c35c9319fc29e88264a0791
+removed .sf-home/.oh-my-zsh/.git/objects/e3
+removed .sf-home/.oh-my-zsh/.git/objects/e3/5756d9fdb59c7529346f9def43ecaf4d5b635e
+removed .sf-home/.oh-my-zsh/.git/refs/heads/master
+removed .sf-home/.oh-my-zsh/.git/refs/remotes
+removed .sf-home/.oh-my-zsh/.git/refs/remotes/origin
+removed .sf-home/.oh-my-zsh/.git/refs/remotes/origin/master
+removed .sf-home/.oh-my-zsh/.git/shallow
+removed .sf-home/.oh-my-zsh/oh-my-zsh.sh
+removed .sf-home/.oh-my-zsh/templates
+removed .sf-home/.oh-my-zsh/templates/minimal.zshrc
+removed .sf-home/.oh-my-zsh/templates/zshrc.zsh-template
+content .sf-home/.zshrc
+--- reference/.sf-home/.zshrc
++++ recovered/.sf-home/.zshrc
+@@ -1,4 +1,2 @@
+-export ZSH="$HOME/.oh-my-zsh"
+-ZSH_THEME="robbyrussell"
+-plugins=(git)
+-source $ZSH/oh-my-zsh.sh
++# The user's own zsh settings, which the installer must keep.
++alias ll="ls -l"
+removed .sf-home/.zshrc.pre-oh-my-zsh

@@ -1,0 +1,3 @@
+# faulted run
+git	-c advice.detachedHead=0 -c core.autocrlf=false -c core.symlinks=true clone --branch master --depth 1 https://github.com/pyenv/pyenv.git /home/sfuser/out/pyenv/session-20261228T113405Z/runs/trial-0016/ws/.sf-home/.pyenv	/home/sfuser/out/pyenv/session-20261228T113405Z/runs/trial-0016/ws	-
+git	-C /home/sfuser/out/pyenv/session-20261228T113405Z/runs/trial-0016/ws/.sf-home/.pyenv config core.symlinks true	/home/sfuser/out/pyenv/session-20261228T113405Z/runs/trial-0016/ws	-

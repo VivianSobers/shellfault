@@ -9,7 +9,8 @@ Scenarios, containment and machine-readable reports.
   `check` hooks. The Lua state is sandboxed.
 - Commands that act outside the workspace (`curl`, `ssh`, `systemctl`, `useradd`, `git push` and others)
   are stubbed by default and recorded in an effects journal; `--allow CMD` lets one through. Scenario
-  stubs can script output and status or be Bash functions that keep state in the workspace.
+  stubs can script output and status or be Bash functions that keep state in the workspace. `command curl`
+  reaches the stub as well, and a default stub applies only to a command that is installed.
 - New verdicts: `DOUBLE` for an effect marked `once` that happened twice, and `ESCAPED` for writes outside
   the workspace.
 - Containment backends (`--contain`): `unshare` (Linux, default) with user, mount and network namespaces
@@ -19,10 +20,15 @@ Scenarios, containment and machine-readable reports.
 - Parallel trials with `-j N`, with the same output and case numbering as `-j 1`.
 - `--format tap|junit|json` for `run` and `report`; the JSON report is described by
   `docs/report.schema.json`.
+- A flake package, so `nix run` and `nix profile install` work.
 - A GitHub Action (`action.yml`) that installs a release, runs shellfault and keeps the session as an
   artifact when there are findings.
 - Case directories hold the effects journal and the paths a trial wrote outside its workspace, and
   `replay` reloads the scenario and the containment backend the case was recorded with.
+- An assignment from a command substitution, like `path=$(command -v curl)`, no longer records its first
+  option as an external call.
+- Real-world evaluation: scenarios for ten install scripts in `tests/realworld/`, recorded sessions and
+  draft reports for the four that do not recover in `docs/findings/`.
 
 ## v0.1.0 (not released)
 

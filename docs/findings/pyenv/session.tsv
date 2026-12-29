@@ -1,0 +1,13 @@
+meta	script	/home/sfuser/shellfault/tests/realworld/pyenv/pyenv-installer
+meta	version	0.2.0
+meta	contain	unshare
+line	RERUN: second run failed (exit 1)
+line	contain: unshare (not covered: /dev, /home, /mnt, /opt, /proc, /run, /sys)
+line	baseline ok: 32 crash points, 2 external commands
+rows	crash
+line	crash: 33 trials: 25 PASS, 8 STUCK
+line	skipped: 8 boundaries not first or last on their line, 0 ambiguous
+rows	fail
+line	fail (before): 4 trials: 1 PASS, 3 STUCK
+line	skipped: 4 calls not first or last of their command on their line, 2 ambiguous
+line	findings: 12 (cases in /home/sfuser/out/pyenv/session-20261228T113405Z/cases)

@@ -1,0 +1,11 @@
+content .sf-home/.pyenv/plugins/pyenv-virtualenv/.git/config
+--- reference/.sf-home/.pyenv/plugins/pyenv-virtualenv/.git/config
++++ recovered/.sf-home/.pyenv/plugins/pyenv-virtualenv/.git/config
+@@ -3,7 +3,6 @@
+ 	filemode = true
+ 	bare = false
+ 	logallrefupdates = true
+-	symlinks = true
+ [remote "origin"]
+ 	url = https://github.com/pyenv/pyenv-virtualenv.git
+ 	fetch = +refs/heads/master:refs/remotes/origin/master

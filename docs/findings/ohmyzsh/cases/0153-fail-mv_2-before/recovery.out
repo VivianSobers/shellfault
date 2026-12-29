@@ -1,0 +1,4 @@
+--- stdout
+The $ZSH folder already exists (/home/sfuser/out/ohmyzsh/session-20261228T113537Z/runs/trial-0153/ws/.sf-home/.oh-my-zsh).
+You'll need to remove it if you want to reinstall.
+--- stderr

@@ -1,0 +1,153 @@
+1	crash	PASS	KILL	1	install.sh:42	set -e	
+2	crash	PASS	KILL	2	install.sh:48	USER=${USER:-$(id -u -n)}	
+3	crash	PASS	KILL	3	install.sh:52	[ -z "$HOME" ]	
+4	crash	PASS	KILL	4	install.sh:80	custom_zsh=${ZSH:+yes}	
+5	crash	PASS	KILL	5	install.sh:84	zdot="${ZDOTDIR:-$HOME}"	
+6	crash	PASS	KILL	6	install.sh:89	[ -n "$ZDOTDIR" ]	
+7	crash	PASS	KILL	7	install.sh:92	ZSH="${ZSH:-$HOME/.oh-my-zsh}"	
+8	crash	PASS	KILL	8	install.sh:95	REPO=${REPO:-ohmyzsh/ohmyzsh}	
+9	crash	PASS	KILL	9	install.sh:96	REMOTE=${REMOTE:-https://github.com/${REPO}.git}	
+10	crash	PASS	KILL	10	install.sh:97	BRANCH=${BRANCH:-master}	
+11	crash	PASS	KILL	11	install.sh:100	CHSH=${CHSH:-yes}	
+12	crash	PASS	KILL	12	install.sh:101	RUNZSH=${RUNZSH:-yes}	
+13	crash	PASS	KILL	13	install.sh:102	KEEP_ZSHRC=${KEEP_ZSHRC:-no}	
+14	crash	PASS	KILL	14	install.sh:103	OVERWRITE_CONFIRMATION=${OVERWRITE_CONFIRMATION:-yes}	
+15	crash	PASS	KILL	15	install.sh:142	[ -t 1 ]	
+16	crash	PASS	KILL	16	install.sh:605	main "$@"	
+17	crash	PASS	KILL	17	install.sh:539	main "$@"	
+18	crash	PASS	KILL	18	install.sh:541	[ ! -t 0 ]	
+19	crash	PASS	KILL	19	install.sh:542	RUNZSH=no	
+20	crash	PASS	KILL	20	install.sh:543	CHSH=no	
+21	crash	PASS	KILL	21	install.sh:544	OVERWRITE_CONFIRMATION=no	
+22	crash	PASS	KILL	22	install.sh:548	[ $# -gt 0 ]	
+23	crash	PASS	KILL	23	install.sh:557	setup_color	
+24	crash	PASS	KILL	24	install.sh:264	setup_color	
+25	crash	PASS	KILL	25	install.sh:266	is_tty	
+26	crash	PASS	KILL	26	install.sh:147	is_tty	
+27	crash	PASS	KILL	27	install.sh:148	false	
+28	crash	PASS	KILL	28	install.sh:267	FMT_RAINBOW=""	
+29	crash	PASS	KILL	29	install.sh:268	FMT_RED=""	
+30	crash	PASS	KILL	30	install.sh:269	FMT_GREEN=""	
+31	crash	PASS	KILL	31	install.sh:270	FMT_YELLOW=""	
+32	crash	PASS	KILL	32	install.sh:271	FMT_BLUE=""	
+33	crash	PASS	KILL	33	install.sh:272	FMT_BOLD=""	
+34	crash	PASS	KILL	34	install.sh:273	FMT_RESET=""	
+35	crash	PASS	KILL	35	install.sh:274	return	
+36	crash	PASS	KILL	36	install.sh:559	command_exists zsh	
+37	crash	PASS	KILL	37	install.sh:106	command_exists zsh	
+38	crash	PASS	KILL	38	install.sh:107	command -v "$@" > /dev/null 2>&1	
+39	crash	PASS	KILL	39	install.sh:564	[ -d "$ZSH" ]	
+40	crash	PASS	KILL	40	install.sh:587	[ -n "$ZDOTDIR" ]	
+41	crash	PASS	KILL	41	install.sh:591	setup_ohmyzsh	
+42	crash	PASS	KILL	42	install.sh:307	setup_ohmyzsh	
+43	crash	PASS	KILL	43	install.sh:313	umask g-w,o-w	
+44	crash	PASS	KILL	44	install.sh:315	echo "${FMT_BLUE}Cloning Oh My Zsh...${FMT_RESET}"	
+45	crash	PASS	KILL	45	install.sh:317	command_exists git	
+46	crash	PASS	KILL	46	install.sh:106	command_exists git	
+47	crash	PASS	KILL	47	install.sh:107	command -v "$@" > /dev/null 2>&1	
+48	crash	PASS	KILL	48	install.sh:322	ostype=$(uname)	
+49	crash	PASS	KILL	48/1	install.sh:322	uname	
+50	crash	PASS	KILL	49	install.sh:323	[ -z "${ostype%CYGWIN*}" ]	
+51	crash	PASS	KILL	50	install.sh:330	git init --quiet "$ZSH"	
+52	crash	STUCK	KILL	51	install.sh:330	cd "$ZSH"	
+53	crash	STUCK	KILL	52	install.sh:331	git config core.eol lf	
+54	crash	STUCK	KILL	53	install.sh:332	git config core.autocrlf false	
+55	crash	STUCK	KILL	54	install.sh:333	git config fsck.zeroPaddedFilemode ignore	
+56	crash	STUCK	KILL	55	install.sh:334	git config fetch.fsck.zeroPaddedFilemode ignore	
+57	crash	STUCK	KILL	56	install.sh:335	git config receive.fsck.zeroPaddedFilemode ignore	
+58	crash	STUCK	KILL	57	install.sh:336	git config oh-my-zsh.remote origin	
+59	crash	STUCK	KILL	58	install.sh:337	git config oh-my-zsh.branch "$BRANCH"	
+60	crash	STUCK	KILL	59	install.sh:338	git remote add origin "$REMOTE"	
+61	crash	STUCK	KILL	60	install.sh:339	git fetch --depth=1 origin	
+62	crash	STUCK	KILL	61	install.sh:340	git checkout -b "$BRANCH" "origin/$BRANCH"	
+63	crash	STUCK	KILL	62	install.sh:349	cd -	
+64	crash	STUCK	KILL	63	install.sh:351	echo	
+65	crash	STUCK	KILL	64	install.sh:592	setup_zshrc	
+66	crash	STUCK	KILL	65	install.sh:354	setup_zshrc	
+67	crash	STUCK	KILL	66	install.sh:358	echo "${FMT_BLUE}Looking for an existing zsh config...${FMT_RESET}"	
+68	crash	STUCK	KILL	67	install.sh:361	OLD_ZSHRC="$zdot/.zshrc.pre-oh-my-zsh"	
+69	crash	STUCK	KILL	68	install.sh:362	[ -f "$zdot/.zshrc" ]	
+70	crash	STUCK	KILL	69	install.sh:364	[ "$KEEP_ZSHRC" = yes ]	
+71	crash	STUCK	KILL	70	install.sh:369	[ "$OVERWRITE_CONFIRMATION" != "no" ]	
+72	crash	STUCK	KILL	71	install.sh:387	[ -e "$OLD_ZSHRC" ]	
+73	crash	STUCK	KILL	72	install.sh:399	echo "${FMT_GREEN}Backing up to ${OLD_ZSHRC}${FMT_RESET}"	
+74	crash	STUCK	KILL	73	install.sh:400	mv "$zdot/.zshrc" "$OLD_ZSHRC"	
+75	crash	STUCK	KILL	74	install.sh:403	echo "${FMT_GREEN}Using the Oh My Zsh template file and adding it to $zdot/.zshrc.${FMT_RESET}"	
+76	crash	STUCK	KILL	75	install.sh:406	omz="$ZSH"	
+77	crash	STUCK	KILL	76	install.sh:407	[ -n "$ZDOTDIR" ]	
+78	crash	STUCK	KILL	77	install.sh:410	omz=$(echo "$omz" | sed "s|^$HOME/|\\$HOME/|")	
+79	crash	STUCK	KILL	77/2	install.sh:410	sed "s|^$HOME/|\\$HOME/|"	
+80	crash	STUCK	KILL	78	install.sh:412	sed "s|^export ZSH=.*$|export ZSH=\\"${omz}\\"|" "$ZSH/templates/zshrc.zsh-template" > "$zdot/.zshrc-omztemp"	
+81	crash	STUCK	KILL	79	install.sh:413	mv -f "$zdot/.zshrc-omztemp" "$zdot/.zshrc"	
+82	crash	PASS	KILL	80	install.sh:415	echo	
+83	crash	PASS	KILL	81	install.sh:593	setup_shell	
+84	crash	PASS	KILL	82	install.sh:418	setup_shell	
+85	crash	PASS	KILL	83	install.sh:420	[ "$CHSH" = no ]	
+86	crash	PASS	KILL	84	install.sh:421	return	
+87	crash	PASS	KILL	85	install.sh:595	print_success	
+88	crash	PASS	KILL	86	install.sh:518	print_success	
+89	crash	PASS	KILL	87	install.sh:519	printf '%s         %s__      %s           %s        %s       %s     %s__   %s\\n' $FMT_RAINBOW $FMT_RESET	
+90	crash	PASS	KILL	88	install.sh:520	printf '%s  ____  %s/ /_    %s ____ ___  %s__  __  %s ____  %s_____%s/ /_  %s\\n' $FMT_RAINBOW $FMT_RESET	
+91	crash	PASS	KILL	89	install.sh:521	printf '%s / __ \\\\%s/ __ \\\\  %s / __ `__ \\\\%s/ / / / %s /_  / %s/ ___/%s __ \\\\ %s\\n' $FMT_RAINBOW $FMT_RESET	
+92	crash	PASS	KILL	90	install.sh:522	printf '%s/ /_/ /%s / / / %s / / / / / /%s /_/ / %s   / /_%s(__  )%s / / / %s\\n' $FMT_RAINBOW $FMT_RESET	
+93	crash	PASS	KILL	91	install.sh:523	printf '%s\\\\____/%s_/ /_/ %s /_/ /_/ /_/%s\\\\__, / %s   /___/%s____/%s_/ /_/  %s\\n' $FMT_RAINBOW $FMT_RESET	
+94	crash	PASS	KILL	92	install.sh:524	printf '%s    %s        %s           %s /____/ %s       %s     %s          %s....is now installed!%s\\n' $FMT_RAINBOW $FMT_GREEN $FMT_RESET	
+95	crash	PASS	KILL	93	install.sh:525	printf '\\n'	
+96	crash	PASS	KILL	94	install.sh:526	printf '\\n'	
+97	crash	PASS	KILL	95	install.sh:527	printf "%s %s %s\\n" "Before you scream ${FMT_BOLD}${FMT_YELLOW}Oh My Zsh!${FMT_RESET} look over the" "$(fmt_code "$(fmt_link ".zshrc" "file://$zdot/.zshrc" --text)")" "file to select plugins, themes, and options."	
+98	crash	PASS	KILL	95/1/1	install.sh:527	fmt_link ".zshrc" "file://$zdot/.zshrc" --text	
+99	crash	PASS	KILL	95/1/2	install.sh:238	fmt_link ".zshrc" "file://$zdot/.zshrc" --text	
+100	crash	PASS	KILL	95/1/3	install.sh:240	supports_hyperlinks	
+101	crash	PASS	KILL	95/1/4	install.sh:170	supports_hyperlinks	
+102	crash	PASS	KILL	95/1/5	install.sh:172	[ -n "$FORCE_HYPERLINK" ]	
+103	crash	PASS	KILL	95/1/6	install.sh:178	is_tty	
+104	crash	PASS	KILL	95/1/10	install.sh:245	case "$3" in 	
+105	crash	PASS	KILL	95/1/11	install.sh:246	printf '%s\\n' "$1"	
+106	crash	PASS	KILL	95/2	install.sh:256	fmt_code "$(fmt_link ".zshrc" "file://$zdot/.zshrc" --text)"	
+107	crash	PASS	KILL	95/3	install.sh:257	is_tty	
+108	crash	PASS	KILL	95/6	install.sh:257	printf '`%s`\\n' "$*"	
+109	crash	PASS	KILL	96	install.sh:530	printf '\\n'	
+110	crash	PASS	KILL	97	install.sh:531	printf '%s\\n' "${FMT_YELLOW}★${FMT_RESET} Enjoying Oh My Zsh? Star us on $(fmt_link GitHub https://github.com/ohmyzsh/ohmyzsh)"	
+111	crash	PASS	KILL	97/1	install.sh:531	fmt_link GitHub https://github.com/ohmyzsh/ohmyzsh	
+112	crash	PASS	KILL	97/11	install.sh:247	fmt_underline "$2"	
+113	crash	PASS	KILL	97/12	install.sh:251	fmt_underline "$2"	
+114	crash	PASS	KILL	97/13	install.sh:252	is_tty	
+115	crash	PASS	KILL	98	install.sh:532	printf '%s\\n' "• Follow along on X ($(fmt_link @ohmyzsh https://x.com/ohmyzsh)) or Bluesky ($(fmt_link @ohmyz.sh https://bsky.app/profile/ohmyz.sh))"	
+116	crash	PASS	KILL	99	install.sh:533	printf '%s\\n' "• Questions or ideas? Join the community on $(fmt_link Discord https://discord.gg/ohmyzsh)"	
+117	crash	PASS	KILL	99/1	install.sh:533	fmt_link Discord https://discord.gg/ohmyzsh	
+118	crash	PASS	KILL	100	install.sh:534	printf '%s\\n' "• Help support the project: sponsor us on $(fmt_link "Open Collective" https://opencollective.com/ohmyzsh),"	
+119	crash	PASS	KILL	100/1	install.sh:534	fmt_link "Open Collective" https://opencollective.com/ohmyzsh	
+120	crash	PASS	KILL	101	install.sh:535	printf '%s\\n' "  or grab stickers, shirts, and swag from $(fmt_link CommitGoods https://commitgoods.com/ohmyzsh)"	
+121	crash	PASS	KILL	101/1	install.sh:535	fmt_link CommitGoods https://commitgoods.com/ohmyzsh	
+122	crash	PASS	KILL	101/2	install.sh:238	fmt_link CommitGoods https://commitgoods.com/ohmyzsh	
+123	crash	PASS	KILL	101/3	install.sh:240	supports_hyperlinks	
+124	crash	PASS	KILL	101/4	install.sh:170	supports_hyperlinks	
+125	crash	PASS	KILL	101/5	install.sh:172	[ -n "$FORCE_HYPERLINK" ]	
+126	crash	PASS	KILL	101/9	install.sh:178	return 1	
+127	crash	PASS	KILL	101/10	install.sh:245	case "$3" in 	
+128	crash	PASS	KILL	101/11	install.sh:247	fmt_underline "$2"	
+129	crash	PASS	KILL	101/12	install.sh:251	fmt_underline "$2"	
+130	crash	PASS	KILL	101/14	install.sh:147	is_tty	
+131	crash	PASS	KILL	101/15	install.sh:148	false	
+132	crash	PASS	KILL	101/16	install.sh:252	printf '%s\\n' "$*"	
+133	crash	PASS	KILL	102	install.sh:536	printf '%s\\n' $FMT_RESET	
+134	crash	PASS	KILL	103	install.sh:597	[ $RUNZSH = no ]	
+135	crash	PASS	KILL	104	install.sh:598	echo "${FMT_YELLOW}Run zsh to try it out.${FMT_RESET}"	
+136	crash	PASS	KILL	105	install.sh:599	exit	
+137	crash	PASS	KILL	end			
+138	fail	PASS	uname#1	48/1	install.sh:322	uname	
+139	fail	PASS	git#1	50	install.sh:330	git init --quiet "$ZSH"	
+140	fail	PASS	git#2	52	install.sh:331	git config core.eol lf	
+141	fail	PASS	git#3	53	install.sh:332	git config core.autocrlf false	
+142	fail	PASS	git#4	54	install.sh:333	git config fsck.zeroPaddedFilemode ignore	
+143	fail	PASS	git#5	55	install.sh:334	git config fetch.fsck.zeroPaddedFilemode ignore	
+144	fail	PASS	git#6	56	install.sh:335	git config receive.fsck.zeroPaddedFilemode ignore	
+145	fail	PASS	git#7	57	install.sh:336	git config oh-my-zsh.remote origin	
+146	fail	PASS	git#8	58	install.sh:337	git config oh-my-zsh.branch "$BRANCH"	
+147	fail	PASS	git#9	59	install.sh:338	git remote add origin "$REMOTE"	
+148	fail	PASS	git#10	60	install.sh:339	git fetch --depth=1 origin	
+149	fail	PASS	git#11	61	install.sh:340	git checkout -b "$BRANCH" "origin/$BRANCH"	
+150	fail	STUCK	mv#1	73	install.sh:400	mv "$zdot/.zshrc" "$OLD_ZSHRC"	
+151	fail	STUCK	sed#1	77/2	install.sh:410	sed "s|^$HOME/|\\$HOME/|"	
+152	fail	STUCK	sed#2	78	install.sh:412	sed "s|^export ZSH=.*$|export ZSH=\\"${omz}\\"|" "$ZSH/templates/zshrc.zsh-template" > "$zdot/.zshrc-omztemp"	
+153	fail	STUCK	mv#2	79	install.sh:413	mv -f "$zdot/.zshrc-omztemp" "$zdot/.zshrc"	

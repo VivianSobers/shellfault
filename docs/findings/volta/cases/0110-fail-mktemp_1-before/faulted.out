@@ -1,0 +1,9 @@
+--- stdout
+--- stderr
+[1;32m  Installing[0m latest version of Volta (2.0.2)
+[1;32m    Checking[0m for existing Volta installation
+[1;32m    Fetching[0m archive for Linux, version 2.0.2
+shellfault: injected failure of mktemp
+cp: cannot create regular file '/volta-2.0.2-linux.tar.gz': Permission denied
+[1;31mError[0m: Could not download Volta version '2.0.2'. See https://github.com/volta-cli/volta/releases for a list of available releases
+

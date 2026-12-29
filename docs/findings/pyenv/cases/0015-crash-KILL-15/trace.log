@@ -1,0 +1,17 @@
+B	1	/home/sfuser/shellfault/tests/realworld/pyenv/pyenv-installer	3		set -e
+B	2	/home/sfuser/shellfault/tests/realworld/pyenv/pyenv-installer	4		[ -n "$PYENV_DEBUG" ]
+B	3	/home/sfuser/shellfault/tests/realworld/pyenv/pyenv-installer	6		[ -z "$PYENV_ROOT" ]
+B	4	/home/sfuser/shellfault/tests/realworld/pyenv/pyenv-installer	7		[ -z "$HOME" ]
+B	5	/home/sfuser/shellfault/tests/realworld/pyenv/pyenv-installer	13		export PYENV_ROOT="${HOME}/.pyenv"
+B	6	/home/sfuser/shellfault/tests/realworld/pyenv/pyenv-installer	23		[ -d "${PYENV_ROOT}" ]
+B	7	/home/sfuser/shellfault/tests/realworld/pyenv/pyenv-installer	47		command -v git > /dev/null 2>&1
+B	8	/home/sfuser/shellfault/tests/realworld/pyenv/pyenv-installer	53		[ -n "${USE_SSH}" ]
+B	9	/home/sfuser/shellfault/tests/realworld/pyenv/pyenv-installer	75		[ -n "${USE_SSH}" ]
+B	10	/home/sfuser/shellfault/tests/realworld/pyenv/pyenv-installer	78		GITHUB="https://github.com/"
+B	11	/home/sfuser/shellfault/tests/realworld/pyenv/pyenv-installer	81		checkout "${GITHUB}pyenv/pyenv.git" "${PYENV_ROOT}" "${PYENV_GIT_TAG:-master}"
+B	12	/home/sfuser/shellfault/tests/realworld/pyenv/pyenv-installer	37	checkout	checkout "${GITHUB}pyenv/pyenv.git" "${PYENV_ROOT}" "${PYENV_GIT_TAG:-master}"
+B	13	/home/sfuser/shellfault/tests/realworld/pyenv/pyenv-installer	38	checkout	[ ! -d "$2" ]
+B	14	/home/sfuser/shellfault/tests/realworld/pyenv/pyenv-installer	42	checkout	git -c advice.detachedHead=0 -c core.autocrlf=false -c core.symlinks=true clone --branch "$3" --depth 1 "$1" "$2"
+X	14	git
+B	15	/home/sfuser/shellfault/tests/realworld/pyenv/pyenv-installer	43	checkout	git -C "$2" config core.symlinks true
+F	15	crash	KILL

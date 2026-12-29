@@ -1,0 +1,50 @@
+1	crash	PASS	KILL	1	rbenv-installer:2	set -e	
+2	crash	PASS	KILL	2	rbenv-installer:4	homebrew=	
+3	crash	PASS	KILL	3	rbenv-installer:5	type -p brew > /dev/null	
+4	crash	PASS	KILL	4	rbenv-installer:7	type -p git > /dev/null	
+5	crash	PASS	KILL	5	rbenv-installer:14	rbenv="$(command -v rbenv ~/.rbenv/bin/rbenv | head -1)"	
+6	crash	PASS	KILL	5/2	rbenv-installer:14	head -1	
+7	crash	PASS	KILL	6	rbenv-installer:16	[ -n "$rbenv" ]	
+8	crash	PASS	KILL	7	rbenv-installer:34	[ -n "$homebrew" ]	
+9	crash	PASS	KILL	8	rbenv-installer:40	echo "Installing rbenv with git..."	
+10	crash	PASS	KILL	9	rbenv-installer:41	mkdir -p ~/.rbenv	
+11	crash	PASS	KILL	10	rbenv-installer:42	cd ~/.rbenv	
+12	crash	PASS	KILL	11	rbenv-installer:43	git init	
+13	crash	PASS	KILL	12	rbenv-installer:44	git remote add -f -t master origin https://github.com/rbenv/rbenv.git	
+14	crash	STUCK	KILL	13	rbenv-installer:45	git checkout -b master origin/master	
+15	crash	PASS	KILL	14	rbenv-installer:46	rbenv=~/.rbenv/bin/rbenv	
+16	crash	PASS	KILL	15	rbenv-installer:50	rbenv_root="$("$rbenv" root)"	
+17	crash	PASS	KILL	15/1	rbenv-installer:50	"$rbenv" root	
+18	crash	PASS	KILL	16	rbenv-installer:51	ruby_build="$(command -v "$rbenv_root"/plugins/*/bin/rbenv-install rbenv-install | head -1)"	
+19	crash	PASS	KILL	16/2	rbenv-installer:51	head -1	
+20	crash	PASS	KILL	17	rbenv-installer:53	echo	
+21	crash	PASS	KILL	18	rbenv-installer:54	[ -n "$ruby_build" ]	
+22	crash	PASS	KILL	19	rbenv-installer:67	[ -n "$homebrew" ]	
+23	crash	PASS	KILL	20	rbenv-installer:72	echo "Installing ruby-build with git..."	
+24	crash	PASS	KILL	21	rbenv-installer:73	mkdir -p "${rbenv_root}/plugins"	
+25	crash	PASS	KILL	22	rbenv-installer:74	git clone https://github.com/rbenv/ruby-build.git "${rbenv_root}/plugins/ruby-build"	
+26	crash	PASS	KILL	23	rbenv-installer:79	mkdir -p "${rbenv_root}/cache"	
+27	crash	PASS	KILL	24	rbenv-installer:82	shell="$(ps -p "$PPID" -o 'args=' 2> /dev/null || true)"	
+28	crash	PASS	KILL	24/1	rbenv-installer:82	ps -p "$PPID" -o 'args=' 2> /dev/null	
+29	crash	PASS	KILL	25	rbenv-installer:83	shell="${shell%% *}"	
+30	crash	PASS	KILL	26	rbenv-installer:84	shell="${shell##-}"	
+31	crash	PASS	KILL	27	rbenv-installer:85	shell="${shell:-$SHELL}"	
+32	crash	PASS	KILL	28	rbenv-installer:86	shell="${shell##*/}"	
+33	crash	PASS	KILL	29	rbenv-installer:88	case "$shell" in 	
+34	crash	PASS	KILL	30	rbenv-installer:94	shell=bash	
+35	crash	PASS	KILL	31	rbenv-installer:98	echo	
+36	crash	PASS	KILL	32	rbenv-installer:99	echo "Setting up your shell with \\`rbenv init $shell' ..."	
+37	crash	PASS	KILL	33	rbenv-installer:100	"$rbenv" init "$shell"	
+38	crash	PASS	KILL	34	rbenv-installer:102	echo	
+39	crash	PASS	KILL	35	rbenv-installer:103	echo "All done! After reloading your terminal window, rbenv should be good to go."	
+40	crash	PASS	KILL	end			
+41	fail	PASS	head#1	5/2	rbenv-installer:14	head -1	
+42	fail	PASS	mkdir#1	9	rbenv-installer:41	mkdir -p ~/.rbenv	
+43	fail	PASS	git#1	11	rbenv-installer:43	git init	
+44	fail	PASS	git#2	12	rbenv-installer:44	git remote add -f -t master origin https://github.com/rbenv/rbenv.git	
+45	fail	STUCK	git#3	13	rbenv-installer:45	git checkout -b master origin/master	
+46	fail	PASS	head#2	16/2	rbenv-installer:51	head -1	
+47	fail	PASS	mkdir#2	21	rbenv-installer:73	mkdir -p "${rbenv_root}/plugins"	
+48	fail	PASS	git#4	22	rbenv-installer:74	git clone https://github.com/rbenv/ruby-build.git "${rbenv_root}/plugins/ruby-build"	
+49	fail	PASS	mkdir#3	23	rbenv-installer:79	mkdir -p "${rbenv_root}/cache"	
+50	fail	PASS	ps#1	24/1	rbenv-installer:82	ps -p "$PPID" -o 'args=' 2> /dev/null	

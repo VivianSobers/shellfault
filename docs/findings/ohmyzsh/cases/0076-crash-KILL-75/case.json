@@ -1,0 +1,81 @@
+{
+  "shellfault_version": "0.2.0",
+  "git_commit": "e149734",
+  "bash_path": "/usr/bin/bash",
+  "bash_version": "5.2.21(1)-release",
+  "os": "Linux",
+  "kernel": "6.18.44-fc-v5796",
+  "machine": "x86_64",
+  "scenario_sha256": "a65c39ce945bc89368626b6f58452ad9b45e973a1d5c915077bae175a696e256",
+  "scenario": "/home/sfuser/shellfault/tests/realworld/ohmyzsh/shellfault.lua",
+  "allow": [],
+  "contain": "unshare",
+  "image": null,
+  "number": 76,
+  "mode": "crash",
+  "verdict": "STUCK",
+  "signal": "KILL",
+  "failure": null,
+  "boundary_id": "75",
+  "file": "/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh",
+  "line": 406,
+  "functions": "setup_zshrc",
+  "command": "omz=\"$ZSH\"",
+  "faulted_exit": "signal 9",
+  "recovery_exit": "exit 1",
+  "script": "/home/sfuser/shellfault/tests/realworld/ohmyzsh/install.sh",
+  "args": [],
+  "fixture": "/home/sfuser/shellfault/tests/realworld/ohmyzsh/fixture",
+  "seed": 1,
+  "sample_seed": null,
+  "timeout_s": 60,
+  "grace_ms": 2000,
+  "changes": [
+    {
+      "what": "removed",
+      "path": ".sf-home/.zshrc"
+    }
+  ],
+  "environment": [
+    {
+      "name": "HOME",
+      "value": "/home/sfuser"
+    },
+    {
+      "name": "LANG",
+      "value": "C.UTF-8"
+    },
+    {
+      "name": "OLDPWD",
+      "value": "/home/user/shellfault"
+    },
+    {
+      "name": "PATH",
+      "value": "/usr/local/bin:/usr/bin:/bin"
+    },
+    {
+      "name": "PWD",
+      "value": "/home/sfuser/shellfault/tests/realworld/ohmyzsh"
+    },
+    {
+      "name": "SF_STUBS",
+      "value": "curl wget ssh scp sftp rsync:remote systemctl service launchctl apt-get apt dpkg dnf yum rpm zypper pacman apk brew port snap flatpak docker podman kubectl helm useradd userdel usermod groupadd groupdel passwd chpasswd crontab sudo su doas mount umount reboot shutdown halt poweroff npm:publish twine:upload gem:push cargo:publish git zsh"
+    },
+    {
+      "name": "SF_STUBS_DIR",
+      "value": "/home/sfuser/out/ohmyzsh/session-20261228T113537Z/stubs"
+    },
+    {
+      "name": "SHLVL",
+      "value": "0"
+    },
+    {
+      "name": "USER",
+      "value": "sfuser"
+    },
+    {
+      "name": "_",
+      "value": "/home/sfuser/sf"
+    }
+  ]
+}

@@ -124,6 +124,15 @@ LUA
   [ -e "$BATS_TEST_TMPDIR/real" ]
 }
 
+@test "a scenario stub for a command that is not installed is still found and journaled" {
+  mkscript "t.sh" 'if type -p sfnothere > /dev/null; then sfnothere --go; fi; echo ok > state'
+  printf 'return { stubs = { sfnothere = {} } }\n' | scenario
+  run sf run -f "$SC/shellfault.lua" --mode crash --out "${BATS_TEST_TMPDIR}/out" "${BATS_TEST_TMPDIR}/t.sh"
+  [ "$status" -eq 0 ]
+  local logs=("${BATS_TEST_TMPDIR}"/out/session-*/runs/ref1/ctl/effects.log)
+  grep -q $'^sfnothere\t--go\t' "${logs[0]}"
+}
+
 @test "useradd twice: a killed run cannot be finished, and checking for the account first passes" {
   run sf run -f "${CORPUS_DIR}/useradd-twice/shellfault.lua" --mode crash --out "${BATS_TEST_TMPDIR}/out" "${CORPUS_DIR}/useradd-twice/buggy.sh"
   [ "$status" -eq 1 ]

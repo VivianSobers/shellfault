@@ -1,0 +1,6 @@
+#!/bin/sh
+# Stands in for deno: reports an old version to `eval`, so the installer skips the dx alias.
+case "$1" in
+  eval) exit 1 ;;
+  *) echo "deno $*" ;;
+esac

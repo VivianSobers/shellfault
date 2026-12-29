@@ -1,0 +1,54 @@
+content .sf-home/.rbenv/.git/config
+--- reference/.sf-home/.rbenv/.git/config
++++ recovered/.sf-home/.rbenv/.git/config
+@@ -6,6 +6,3 @@
+ [remote "origin"]
+ 	url = https://github.com/rbenv/rbenv.git
+ 	fetch = +refs/heads/master:refs/remotes/origin/master
+-[branch "master"]
+-	remote = origin
+-	merge = refs/heads/master
+removed .sf-home/.rbenv/.git/refs/heads/master
+removed .sf-home/.rbenv/bin
+removed .sf-home/.rbenv/bin/rbenv
+removed .sf-home/.rbenv/cache
+removed .sf-home/.rbenv/plugins
+removed .sf-home/.rbenv/plugins/ruby-build
+removed .sf-home/.rbenv/plugins/ruby-build/.git
+removed .sf-home/.rbenv/plugins/ruby-build/.git/HEAD
+removed .sf-home/.rbenv/plugins/ruby-build/.git/branches
+removed .sf-home/.rbenv/plugins/ruby-build/.git/config
+removed .sf-home/.rbenv/plugins/ruby-build/.git/description
+removed .sf-home/.rbenv/plugins/ruby-build/.git/hooks
+removed .sf-home/.rbenv/plugins/ruby-build/.git/hooks/applypatch-msg.sample
+removed .sf-home/.rbenv/plugins/ruby-build/.git/hooks/commit-msg.sample
+removed .sf-home/.rbenv/plugins/ruby-build/.git/hooks/fsmonitor-watchman.sample
+removed .sf-home/.rbenv/plugins/ruby-build/.git/hooks/post-update.sample
+removed .sf-home/.rbenv/plugins/ruby-build/.git/hooks/pre-applypatch.sample
+removed .sf-home/.rbenv/plugins/ruby-build/.git/hooks/pre-commit.sample
+removed .sf-home/.rbenv/plugins/ruby-build/.git/hooks/pre-merge-commit.sample
+removed .sf-home/.rbenv/plugins/ruby-build/.git/hooks/pre-push.sample
+removed .sf-home/.rbenv/plugins/ruby-build/.git/hooks/pre-rebase.sample
+removed .sf-home/.rbenv/plugins/ruby-build/.git/hooks/pre-receive.sample
+removed .sf-home/.rbenv/plugins/ruby-build/.git/hooks/prepare-commit-msg.sample
+removed .sf-home/.rbenv/plugins/ruby-build/.git/hooks/push-to-checkout.sample
+removed .sf-home/.rbenv/plugins/ruby-build/.git/hooks/sendemail-validate.sample
+removed .sf-home/.rbenv/plugins/ruby-build/.git/hooks/update.sample
+removed .sf-home/.rbenv/plugins/ruby-build/.git/info
+removed .sf-home/.rbenv/plugins/ruby-build/.git/info/exclude
+removed .sf-home/.rbenv/plugins/ruby-build/.git/objects
+removed .sf-home/.rbenv/plugins/ruby-build/.git/objects/info
+removed .sf-home/.rbenv/plugins/ruby-build/.git/objects/pack
+removed .sf-home/.rbenv/plugins/ruby-build/.git/objects/pack/pack-3c343cafce1e0f0f8421f867de3873f85824ed06.idx
+removed .sf-home/.rbenv/plugins/ruby-build/.git/objects/pack/pack-3c343cafce1e0f0f8421f867de3873f85824ed06.pack
+removed .sf-home/.rbenv/plugins/ruby-build/.git/objects/pack/pack-3c343cafce1e0f0f8421f867de3873f85824ed06.rev
+removed .sf-home/.rbenv/plugins/ruby-build/.git/packed-refs
+removed .sf-home/.rbenv/plugins/ruby-build/.git/refs
+removed .sf-home/.rbenv/plugins/ruby-build/.git/refs/heads
+removed .sf-home/.rbenv/plugins/ruby-build/.git/refs/heads/master
+removed .sf-home/.rbenv/plugins/ruby-build/.git/refs/remotes
+removed .sf-home/.rbenv/plugins/ruby-build/.git/refs/remotes/origin
+removed .sf-home/.rbenv/plugins/ruby-build/.git/refs/remotes/origin/HEAD
+removed .sf-home/.rbenv/plugins/ruby-build/.git/refs/tags
+removed .sf-home/.rbenv/plugins/ruby-build/bin
+removed .sf-home/.rbenv/plugins/ruby-build/bin/rbenv-install

@@ -1,0 +1,37 @@
+1	crash	PASS	KILL	1	pyenv-installer:3	set -e	
+2	crash	PASS	KILL	2	pyenv-installer:4	[ -n "$PYENV_DEBUG" ]	
+3	crash	PASS	KILL	3	pyenv-installer:6	[ -z "$PYENV_ROOT" ]	
+4	crash	PASS	KILL	4	pyenv-installer:7	[ -z "$HOME" ]	
+5	crash	PASS	KILL	5	pyenv-installer:13	export PYENV_ROOT="${HOME}/.pyenv"	
+6	crash	PASS	KILL	6	pyenv-installer:23	[ -d "${PYENV_ROOT}" ]	
+7	crash	PASS	KILL	7	pyenv-installer:47	command -v git > /dev/null 2>&1	
+8	crash	PASS	KILL	8	pyenv-installer:53	[ -n "${USE_SSH}" ]	
+9	crash	PASS	KILL	9	pyenv-installer:75	[ -n "${USE_SSH}" ]	
+10	crash	PASS	KILL	10	pyenv-installer:78	GITHUB="https://github.com/"	
+11	crash	PASS	KILL	11	pyenv-installer:81	checkout "${GITHUB}pyenv/pyenv.git" "${PYENV_ROOT}" "${PYENV_GIT_TAG:-master}"	
+12	crash	PASS	KILL	12	pyenv-installer:37	checkout "${GITHUB}pyenv/pyenv.git" "${PYENV_ROOT}" "${PYENV_GIT_TAG:-master}"	
+13	crash	PASS	KILL	13	pyenv-installer:38	[ ! -d "$2" ]	
+14	crash	PASS	KILL	14	pyenv-installer:42	git -c advice.detachedHead=0 -c core.autocrlf=false -c core.symlinks=true clone --branch "$3" --depth 1 "$1" "$2"	
+15	crash	STUCK	KILL	15	pyenv-installer:43	git -C "$2" config core.symlinks true	
+16	crash	STUCK	KILL	16	pyenv-installer:82	checkout "${GITHUB}pyenv/pyenv-doctor.git" "${PYENV_ROOT}/plugins/pyenv-doctor" "master"	
+17	crash	STUCK	KILL	21	pyenv-installer:83	checkout "${GITHUB}pyenv/pyenv-update.git" "${PYENV_ROOT}/plugins/pyenv-update" "master"	
+18	crash	STUCK	KILL	26	pyenv-installer:84	checkout "${GITHUB}pyenv/pyenv-virtualenv.git" "${PYENV_ROOT}/plugins/pyenv-virtualenv" "master"	
+19	crash	STUCK	KILL	27	pyenv-installer:37	checkout "${GITHUB}pyenv/pyenv-virtualenv.git" "${PYENV_ROOT}/plugins/pyenv-virtualenv" "master"	
+20	crash	STUCK	KILL	28	pyenv-installer:38	[ ! -d "$2" ]	
+21	crash	STUCK	KILL	29	pyenv-installer:42	git -c advice.detachedHead=0 -c core.autocrlf=false -c core.symlinks=true clone --branch "$3" --depth 1 "$1" "$2"	
+22	crash	STUCK	KILL	30	pyenv-installer:43	git -C "$2" config core.symlinks true	
+23	crash	PASS	KILL	31	pyenv-installer:86	command -v pyenv > /dev/null	
+24	crash	PASS	KILL	32	pyenv-installer:87	echo	
+25	crash	PASS	KILL	33	pyenv-installer:88	colorize 1 "WARNING"	
+26	crash	PASS	KILL	34	pyenv-installer:16	colorize 1 "WARNING"	
+27	crash	PASS	KILL	35	pyenv-installer:17	[ -t 1 ]	
+28	crash	PASS	KILL	36	pyenv-installer:18	echo -n "$2"	
+29	crash	PASS	KILL	37	pyenv-installer:89	echo ": seems you still have not added 'pyenv' to the load path."	
+30	crash	PASS	KILL	38	pyenv-installer:90	echo	
+31	crash	PASS	KILL	39	pyenv-installer:94	"${PYENV_ROOT}/bin/pyenv" init	
+32	crash	PASS	KILL	40	pyenv-installer:95	"${PYENV_ROOT}/bin/pyenv" virtualenv-init	
+33	crash	PASS	KILL	end			
+34	fail	PASS	git#1	14	pyenv-installer:42	git -c advice.detachedHead=0 -c core.autocrlf=false -c core.symlinks=true clone --branch "$3" --depth 1 "$1" "$2"	
+35	fail	STUCK	git#2	15	pyenv-installer:43	git -C "$2" config core.symlinks true	
+36	fail	STUCK	git#7	29	pyenv-installer:42	git -c advice.detachedHead=0 -c core.autocrlf=false -c core.symlinks=true clone --branch "$3" --depth 1 "$1" "$2"	
+37	fail	STUCK	git#8	30	pyenv-installer:43	git -C "$2" config core.symlinks true	

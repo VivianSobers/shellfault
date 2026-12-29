@@ -1,0 +1,264 @@
+{
+  "shellfault_version": "0.2.0",
+  "git_commit": "e149734",
+  "bash_path": "/bin/bash",
+  "bash_version": "5.2.21(1)-release",
+  "os": "Linux",
+  "kernel": "6.18.44-fc-v5796",
+  "machine": "x86_64",
+  "scenario_sha256": "1b67c0a0635b4437ad8b4e043d9755ae7cfeb305a07b6f811a79a01e09db7809",
+  "scenario": "/home/sfuser/shellfault/tests/realworld/rbenv/shellfault.lua",
+  "allow": [],
+  "contain": "unshare",
+  "image": null,
+  "number": 4,
+  "mode": "fail",
+  "verdict": "STUCK",
+  "signal": null,
+  "failure": {
+    "command": "git",
+    "call": 2,
+    "kind": "after",
+    "status": 1,
+    "paths": [],
+    "expected_id": "12"
+  },
+  "boundary_id": "12",
+  "file": "/home/sfuser/shellfault/tests/realworld/rbenv/rbenv-installer",
+  "line": 44,
+  "functions": "",
+  "command": "git remote add -f -t master origin https://github.com/rbenv/rbenv.git",
+  "faulted_exit": "exit 1",
+  "recovery_exit": "exit 3",
+  "script": "/home/sfuser/shellfault/tests/realworld/rbenv/rbenv-installer",
+  "args": [],
+  "fixture": "/home/sfuser/shellfault/tests/realworld/rbenv/fixture",
+  "seed": 1,
+  "sample_seed": null,
+  "timeout_s": 60,
+  "grace_ms": 2000,
+  "changes": [
+    {
+      "what": "content",
+      "path": ".sf-home/.rbenv/.git/config"
+    },
+    {
+      "what": "removed",
+      "path": ".sf-home/.rbenv/.git/refs/heads/master"
+    },
+    {
+      "what": "removed",
+      "path": ".sf-home/.rbenv/bin"
+    },
+    {
+      "what": "removed",
+      "path": ".sf-home/.rbenv/bin/rbenv"
+    },
+    {
+      "what": "removed",
+      "path": ".sf-home/.rbenv/cache"
+    },
+    {
+      "what": "removed",
+      "path": ".sf-home/.rbenv/plugins"
+    },
+    {
+      "what": "removed",
+      "path": ".sf-home/.rbenv/plugins/ruby-build"
+    },
+    {
+      "what": "removed",
+      "path": ".sf-home/.rbenv/plugins/ruby-build/.git"
+    },
+    {
+      "what": "removed",
+      "path": ".sf-home/.rbenv/plugins/ruby-build/.git/HEAD"
+    },
+    {
+      "what": "removed",
+      "path": ".sf-home/.rbenv/plugins/ruby-build/.git/branches"
+    },
+    {
+      "what": "removed",
+      "path": ".sf-home/.rbenv/plugins/ruby-build/.git/config"
+    },
+    {
+      "what": "removed",
+      "path": ".sf-home/.rbenv/plugins/ruby-build/.git/description"
+    },
+    {
+      "what": "removed",
+      "path": ".sf-home/.rbenv/plugins/ruby-build/.git/hooks"
+    },
+    {
+      "what": "removed",
+      "path": ".sf-home/.rbenv/plugins/ruby-build/.git/hooks/applypatch-msg.sample"
+    },
+    {
+      "what": "removed",
+      "path": ".sf-home/.rbenv/plugins/ruby-build/.git/hooks/commit-msg.sample"
+    },
+    {
+      "what": "removed",
+      "path": ".sf-home/.rbenv/plugins/ruby-build/.git/hooks/fsmonitor-watchman.sample"
+    },
+    {
+      "what": "removed",
+      "path": ".sf-home/.rbenv/plugins/ruby-build/.git/hooks/post-update.sample"
+    },
+    {
+      "what": "removed",
+      "path": ".sf-home/.rbenv/plugins/ruby-build/.git/hooks/pre-applypatch.sample"
+    },
+    {
+      "what": "removed",
+      "path": ".sf-home/.rbenv/plugins/ruby-build/.git/hooks/pre-commit.sample"
+    },
+    {
+      "what": "removed",
+      "path": ".sf-home/.rbenv/plugins/ruby-build/.git/hooks/pre-merge-commit.sample"
+    },
+    {
+      "what": "removed",
+      "path": ".sf-home/.rbenv/plugins/ruby-build/.git/hooks/pre-push.sample"
+    },
+    {
+      "what": "removed",
+      "path": ".sf-home/.rbenv/plugins/ruby-build/.git/hooks/pre-rebase.sample"
+    },
+    {
+      "what": "removed",
+      "path": ".sf-home/.rbenv/plugins/ruby-build/.git/hooks/pre-receive.sample"
+    },
+    {
+      "what": "removed",
+      "path": ".sf-home/.rbenv/plugins/ruby-build/.git/hooks/prepare-commit-msg.sample"
+    },
+    {
+      "what": "removed",
+      "path": ".sf-home/.rbenv/plugins/ruby-build/.git/hooks/push-to-checkout.sample"
+    },
+    {
+      "what": "removed",
+      "path": ".sf-home/.rbenv/plugins/ruby-build/.git/hooks/sendemail-validate.sample"
+    },
+    {
+      "what": "removed",
+      "path": ".sf-home/.rbenv/plugins/ruby-build/.git/hooks/update.sample"
+    },
+    {
+      "what": "removed",
+      "path": ".sf-home/.rbenv/plugins/ruby-build/.git/info"
+    },
+    {
+      "what": "removed",
+      "path": ".sf-home/.rbenv/plugins/ruby-build/.git/info/exclude"
+    },
+    {
+      "what": "removed",
+      "path": ".sf-home/.rbenv/plugins/ruby-build/.git/objects"
+    },
+    {
+      "what": "removed",
+      "path": ".sf-home/.rbenv/plugins/ruby-build/.git/objects/info"
+    },
+    {
+      "what": "removed",
+      "path": ".sf-home/.rbenv/plugins/ruby-build/.git/objects/pack"
+    },
+    {
+      "what": "removed",
+      "path": ".sf-home/.rbenv/plugins/ruby-build/.git/objects/pack/pack-3c343cafce1e0f0f8421f867de3873f85824ed06.idx"
+    },
+    {
+      "what": "removed",
+      "path": ".sf-home/.rbenv/plugins/ruby-build/.git/objects/pack/pack-3c343cafce1e0f0f8421f867de3873f85824ed06.pack"
+    },
+    {
+      "what": "removed",
+      "path": ".sf-home/.rbenv/plugins/ruby-build/.git/objects/pack/pack-3c343cafce1e0f0f8421f867de3873f85824ed06.rev"
+    },
+    {
+      "what": "removed",
+      "path": ".sf-home/.rbenv/plugins/ruby-build/.git/packed-refs"
+    },
+    {
+      "what": "removed",
+      "path": ".sf-home/.rbenv/plugins/ruby-build/.git/refs"
+    },
+    {
+      "what": "removed",
+      "path": ".sf-home/.rbenv/plugins/ruby-build/.git/refs/heads"
+    },
+    {
+      "what": "removed",
+      "path": ".sf-home/.rbenv/plugins/ruby-build/.git/refs/heads/master"
+    },
+    {
+      "what": "removed",
+      "path": ".sf-home/.rbenv/plugins/ruby-build/.git/refs/remotes"
+    },
+    {
+      "what": "removed",
+      "path": ".sf-home/.rbenv/plugins/ruby-build/.git/refs/remotes/origin"
+    },
+    {
+      "what": "removed",
+      "path": ".sf-home/.rbenv/plugins/ruby-build/.git/refs/remotes/origin/HEAD"
+    },
+    {
+      "what": "removed",
+      "path": ".sf-home/.rbenv/plugins/ruby-build/.git/refs/tags"
+    },
+    {
+      "what": "removed",
+      "path": ".sf-home/.rbenv/plugins/ruby-build/bin"
+    },
+    {
+      "what": "removed",
+      "path": ".sf-home/.rbenv/plugins/ruby-build/bin/rbenv-install"
+    }
+  ],
+  "environment": [
+    {
+      "name": "HOME",
+      "value": "/home/sfuser"
+    },
+    {
+      "name": "LANG",
+      "value": "C.UTF-8"
+    },
+    {
+      "name": "OLDPWD",
+      "value": "/home/user/shellfault"
+    },
+    {
+      "name": "PATH",
+      "value": "/usr/local/bin:/usr/bin:/bin"
+    },
+    {
+      "name": "PWD",
+      "value": "/home/sfuser/shellfault/tests/realworld/rbenv"
+    },
+    {
+      "name": "SF_STUBS",
+      "value": "curl wget ssh scp sftp rsync:remote systemctl service launchctl apt-get apt dpkg dnf yum rpm zypper pacman apk brew port snap flatpak docker podman kubectl helm useradd userdel usermod groupadd groupdel passwd chpasswd crontab sudo su doas mount umount reboot shutdown halt poweroff npm:publish twine:upload gem:push cargo:publish git"
+    },
+    {
+      "name": "SF_STUBS_DIR",
+      "value": "/home/sfuser/out/rbenv/session-20261228T113915Z/stubs"
+    },
+    {
+      "name": "SHLVL",
+      "value": "0"
+    },
+    {
+      "name": "USER",
+      "value": "sfuser"
+    },
+    {
+      "name": "_",
+      "value": "/home/sfuser/sf"
+    }
+  ]
+}

@@ -277,13 +277,21 @@ __sf_stub_applies() {
   esac
 }
 
-# Replaces a command with its stub, under its name and every path PATH resolves it to.
+# Replaces a command with its stub, under its name and every path PATH resolves it to. A default stub is
+# defined only when the command is installed, so a script that checks for it (`type -p brew`) takes the
+# branch it would take without shellfault. A scenario's stub (it has a file in SF_STUBS_DIR) is always
+# defined.
 __sf_def_stub() {
   local __sf_name="$1"
   local __sf_cond="$2"
   case "$__sf_name" in
     ''|*[!A-Za-z0-9_.+-]*) return 0 ;;
   esac
+  if [ ! -f "$SF_STUBS_DIR/$__sf_name.scenario" ] && [ ! -f "$SF_STUBS_DIR/$__sf_name.bash" ] &&
+    [ ! -f "$SF_STUBS_DIR/$__sf_name.stdout" ] && [ ! -f "$SF_STUBS_DIR/$__sf_name.status" ] &&
+    ! type -P "$__sf_name" >/dev/null 2>&1; then
+    return 0
+  fi
   if [ -f "$SF_STUBS_DIR/$__sf_name.bash" ]; then
     # shellcheck disable=SC1090
     . "$SF_STUBS_DIR/$__sf_name.bash"
@@ -291,9 +299,9 @@ __sf_def_stub() {
     local __sf_body
     __sf_body="$(declare -f "$__sf_name")"
     eval "__sf_user_stub__$__sf_name${__sf_body#"$__sf_name"}"
-    eval "__sf_stub__$__sf_name() { __sf_journal '$__sf_name' \"\$@\"; __sf_user_stub__$__sf_name \"\$@\"; }"
+    eval "__sf_stub__$__sf_name() { local __sf_in_stub=1; __sf_journal '$__sf_name' \"\$@\"; __sf_user_stub__$__sf_name \"\$@\"; }"
   else
-    eval "__sf_stub__$__sf_name() { if __sf_stub_applies '$__sf_cond' \"\$@\"; then __sf_stub_run '$__sf_name' \"\$@\"; else command '$__sf_name' \"\$@\"; fi; }"
+    eval "__sf_stub__$__sf_name() { local __sf_in_stub=1; if __sf_stub_applies '$__sf_cond' \"\$@\"; then __sf_stub_run '$__sf_name' \"\$@\"; else command '$__sf_name' \"\$@\"; fi; }"
   fi
   eval "$__sf_name() { __sf_stub__$__sf_name \"\$@\"; }"
   local __sf_path
@@ -432,7 +440,11 @@ __sf_trap() {
   done
   local __sf_word="" || :
   while [ -n "$__sf_rem" ]; do
-    if [[ "$__sf_rem" =~ ^[a-zA-Z_][a-zA-Z0-9_]*=\"[^\"]*\"(.*)$ ]]; then
+    # A value made by a command substitution can hold spaces without quotes. Its commands are boundaries
+    # of their own, so there is no command word to find here.
+    if [[ "$__sf_rem" =~ ^[a-zA-Z_][a-zA-Z0-9_]*=[^[:space:]]*(\$\(|\`) ]]; then
+      break
+    elif [[ "$__sf_rem" =~ ^[a-zA-Z_][a-zA-Z0-9_]*=\"[^\"]*\"(.*)$ ]]; then
       __sf_rem="${BASH_REMATCH[1]}" || :
     elif [[ "$__sf_rem" =~ ^[a-zA-Z_][a-zA-Z0-9_]*=\'[^\']*\'(.*)$ ]]; then
       __sf_rem="${BASH_REMATCH[1]}" || :
@@ -507,6 +519,38 @@ __sf_trap() {
         ;;
     esac
   fi
+}
+
+# `command NAME` skips functions, so it would reach the real command past its stub. This routes it to the
+# stub. `command -v NAME` prints the path the command has without its stub (the name when it is not
+# installed, so the script still finds the stub). Inside a stub, `command` reaches the real command, so a
+# Bash stub can wrap it.
+command() {
+  if [ -z "${__sf_in_stub:-}" ]; then
+    if [ "$#" -eq 2 ] && [ "$1" = "-v" ] && declare -F "__sf_stub__${2##*/}" >/dev/null 2>&1; then
+      case "$2" in
+        */*) printf '%s\n' "$2" ;;
+        *) builtin type -P "$2" 2>/dev/null || printf '%s\n' "$2" ;;
+      esac
+      return 0
+    fi
+    local __sf_cn="${1-}" __sf_cs=1
+    if [ "$__sf_cn" = "-p" ]; then
+      __sf_cn="${2-}"
+      __sf_cs=2
+    fi
+    case "$__sf_cn" in
+      ''|-*) ;;
+      *)
+        if declare -F "__sf_stub__${__sf_cn##*/}" >/dev/null 2>&1; then
+          shift "$__sf_cs"
+          "__sf_stub__${__sf_cn##*/}" "$@"
+          return
+        fi
+        ;;
+    esac
+  fi
+  builtin command "$@"
 }
 
 if [ -n "${SF_STUBS:-}" ] && [ -n "${SF_STUBS_DIR:-}" ]; then

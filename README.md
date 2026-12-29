@@ -17,11 +17,32 @@ its own copy of the starting directory with `HOME` and `TMPDIR` pointing inside 
 whole process group, so no trial leaves processes behind. Commands that act outside that directory, like
 `curl`, `ssh` or `useradd`, are replaced by stubs that record each call instead of making it.
 
+## What it found
+
+Run on ten install scripts from the projects' own repositories (pinned in `tests/realworld/`, recorded in
+`docs/findings/`, with the network off and every download answered by a fixture), shellfault found four
+that do not recover. Each was replayed and reproduced by hand without shellfault. None has been reported
+upstream yet; the drafts are in each project's `report.md`.
+
+| Project | Script | Verdict | Effect | Upstream |
+| --- | --- | --- | --- | --- |
+| rbenv | `bin/rbenv-installer` | STUCK | after one network error during the first install, every re-run fails with `remote origin already exists` | not yet reported |
+| Oh My Zsh | `tools/install.sh` | STUCK | an interrupted install refuses to run again; stopped after `~/.zshrc` is moved aside, it leaves no `~/.zshrc` | not yet reported |
+| Volta | `dev/unix/volta-install.sh` | SILENT, DRIFT | exits 0 when the download or extraction fails; a re-run after a stop before `volta setup` never configures the profile | not yet reported |
+| pyenv | `bin/pyenv-installer` | STUCK | a stop or failed clone after `~/.pyenv` exists leaves it without plugins, and re-runs refuse until it is deleted | not yet reported |
+
+nvm, rustup, deno, chezmoi, juliaup and pnpm had no findings (each `session.md` notes the trials a
+scenario accepts or that could not be compared). The targets and how they were chosen are in
+`docs/findings/targets.md`.
+
 ## Install
 
 shellfault is one static binary per platform: Linux (x86_64, aarch64, musl) and macOS (x86_64, arm64).
 Release builds are attached to the GitHub releases of this repository, with a `SHA256SUMS` file. Bash must
 be installed on the machine; nothing else is needed.
+
+With Nix (flakes enabled), `nix run github:VivianSobers/shellfault -- --version` builds and runs it, and
+`nix profile install github:VivianSobers/shellfault` installs it.
 
 To build from source you need Nix with flakes enabled:
 
@@ -277,6 +298,14 @@ of piped input) and returns 0. The default list:
 port snap flatpak docker podman kubectl helm useradd userdel usermod groupadd groupdel passwd chpasswd
 crontab sudo su doas mount umount reboot shutdown halt poweroff`, plus `rsync` to a remote target
 (`host:path`), `git push`, `npm publish`, `twine upload`, `gem push` and `cargo publish`.
+
+A call through `command curl` reaches the stub too, and `command -v curl` prints the path curl has without
+its stub. Calls through `env`, `exec` or `xargs` reach the real command; containment keeps those off the
+network and out of the machine.
+
+A default stub applies only to a command that is installed, so a script that checks for one (`type -p
+brew`) takes the same branch as without shellfault; a scenario's stub applies whether or not the command is
+installed.
 
 `--allow curl` lets curl run for real; `--allow git` does the same for `git push`. A scenario's `stubs`
 entry replaces the default stub for that command. Case directories hold the journal of both runs in

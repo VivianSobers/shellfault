@@ -1,0 +1,255 @@
+1	crash	PASS	KILL	1	install.sh:10	[ -t 1 ]	
+2	crash	PASS	KILL	2	install.sh:16	tty_blue="$(tty_mkbold 34)"	
+3	crash	PASS	KILL	2/1	install.sh:16	tty_mkbold 34	
+4	crash	PASS	KILL	2/2	install.sh:15	tty_mkbold 34	
+5	crash	PASS	KILL	2/4	install.sh:13	tty_escape "1;$1"	
+6	crash	PASS	KILL	3	install.sh:17	tty_bold="$(tty_mkbold 39)"	
+7	crash	PASS	KILL	3/1	install.sh:17	tty_mkbold 39	
+8	crash	PASS	KILL	3/3	install.sh:15	tty_escape "1;$1"	
+9	crash	PASS	KILL	4	install.sh:18	tty_reset="$(tty_escape 0)"	
+10	crash	PASS	KILL	4/1	install.sh:18	tty_escape 0	
+11	crash	PASS	KILL	4/3	install.sh:13	:	
+12	crash	PASS	KILL	5	install.sh:29	DOWNLOAD_ATTEMPTS=3	
+13	crash	PASS	KILL	6	install.sh:88	NPM_REGISTRY='https://registry.npmjs.org'	
+14	crash	PASS	KILL	7	install.sh:98	NPM_SIGNING_KEY_ID='SHA256:DhQ8wR5APBvFHLF/+Tc+AYvPOdTpcIDqOhxsBHRwC7U'	
+15	crash	PASS	KILL	8	install.sh:99	NPM_SIGNING_KEY='MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEY6Ya7W++7aUPzvMTrezH6Ycx3c+HOKYCcNGybJZSCJq/fd7Qa8uuAKtdIkUQtQiEKERhAmE5lMMJhP8OkDOa2g=='	
+16	crash	PASS	KILL	9	install.sh:813	download_and_install	
+17	crash	PASS	KILL	10	install.sh:441	download_and_install	
+18	crash	PASS	KILL	11	install.sh:442	local platform arch libc_suffix version tmp_dir major_version asset_base	
+19	crash	PASS	KILL	12	install.sh:443	platform="$(detect_platform)"	
+20	crash	PASS	KILL	12/1	install.sh:443	detect_platform	
+21	crash	PASS	KILL	12/2	install.sh:280	detect_platform	
+22	crash	PASS	KILL	12/3	install.sh:281	local platform	
+23	crash	PASS	KILL	12/4	install.sh:282	platform="$(uname -s | tr '[:upper:]' '[:lower:]')"	
+24	crash	PASS	KILL	12/5	install.sh:284	case "${platform}" in 	
+25	crash	PASS	KILL	12/6	install.sh:285	is_android	
+26	crash	PASS	KILL	12/7	install.sh:276	is_android	
+27	crash	PASS	KILL	12/8	install.sh:277	[ -e /system/bin/linker64 ]	
+28	crash	PASS	KILL	12/10	install.sh:291	printf '%s' "${platform}"	
+29	crash	PASS	KILL	13	install.sh:444	arch="$(detect_arch)"	
+30	crash	PASS	KILL	13/1	install.sh:444	detect_arch	
+31	crash	PASS	KILL	13/2	install.sh:352	detect_arch	
+32	crash	PASS	KILL	13/3	install.sh:353	local arch	
+33	crash	PASS	KILL	13/4	install.sh:354	arch="$(uname -m | tr '[:upper:]' '[:lower:]')"	
+34	crash	PASS	KILL	13/4/2	install.sh:354	tr '[:upper:]' '[:lower:]'	
+35	crash	PASS	KILL	13/5	install.sh:356	case "${arch}" in 	
+36	crash	PASS	KILL	13/6	install.sh:357	arch="x64"	
+37	crash	PASS	KILL	13/7	install.sh:367	[ "${arch}" = "x64" ]	
+38	crash	PASS	KILL	13/8/1	install.sh:367	getconf LONG_BIT	
+39	crash	PASS	KILL	13/9	install.sh:369	[ "${arch}" = "arm64" ]	
+40	crash	PASS	KILL	13/10	install.sh:373	case "$arch" in 	
+41	crash	PASS	KILL	13/11	install.sh:379	printf '%s' "${arch}"	
+42	crash	PASS	KILL	14	install.sh:445	libc_suffix="$(detect_libc_suffix "$platform" "$arch")"	
+43	crash	PASS	KILL	14/1	install.sh:445	detect_libc_suffix "$platform" "$arch"	
+44	crash	PASS	KILL	14/2	install.sh:294	detect_libc_suffix "$platform" "$arch"	
+45	crash	PASS	KILL	14/3	install.sh:295	case "$1-$2" in 	
+46	crash	PASS	KILL	14/4	install.sh:297	is_glibc_compatible	
+47	crash	PASS	KILL	14/5	install.sh:262	is_glibc_compatible	
+48	crash	PASS	KILL	14/6	install.sh:263	getconf GNU_LIBC_VERSION > /dev/null 2>&1	
+49	crash	PASS	KILL	15	install.sh:446	assert_libc_is_supported "$platform" "$arch"	
+50	crash	PASS	KILL	16	install.sh:424	assert_libc_is_supported "$platform" "$arch"	
+51	crash	PASS	KILL	17	install.sh:425	local platform arch	
+52	crash	PASS	KILL	18	install.sh:426	platform="$1"	
+53	crash	PASS	KILL	19	install.sh:427	arch="$2"	
+54	crash	PASS	KILL	20	install.sh:429	case "${platform}-${arch}" in 	
+55	crash	PASS	KILL	21	install.sh:431	return 0	
+56	crash	PASS	KILL	22	install.sh:449	resolve_version "${PNPM_VERSION:-latest}"	
+57	crash	PASS	KILL	23	install.sh:118	resolve_version "${PNPM_VERSION:-latest}"	
+58	crash	PASS	KILL	24	install.sh:119	local spec kind version_json version	
+59	crash	PASS	KILL	25	install.sh:120	spec="$1"	
+60	crash	PASS	KILL	26	install.sh:124	case "$spec" in 	
+61	crash	PASS	KILL	27	install.sh:128	case "$spec" in 	
+62	crash	PASS	KILL	28	install.sh:131	RESOLVED_VERSION="$spec"	
+63	crash	PASS	KILL	29	install.sh:131	return 0	
+64	crash	PASS	KILL	30	install.sh:450	version="$RESOLVED_VERSION"	
+65	crash	PASS	KILL	31	install.sh:457	case "$version" in 	
+66	crash	PASS	KILL	32	install.sh:466	case "$version" in 	
+67	crash	PASS	KILL	33	install.sh:477	major_version="$(printf '%s' "$version" | sed -E 's/^v//; s/^([0-9]+).*/\\1/')"	
+68	crash	PASS	KILL	33/2	install.sh:477	sed -E 's/^v//; s/^([0-9]+).*/\\1/'	
+69	crash	PASS	KILL	34	install.sh:480	case "$major_version" in 	
+70	crash	PASS	KILL	35	install.sh:484	assert_target_is_built "$platform" "$arch" "$major_version" "$version"	
+71	crash	PASS	KILL	36	install.sh:382	assert_target_is_built "$platform" "$arch" "$major_version" "$version"	
+72	crash	PASS	KILL	37	install.sh:383	local platform arch major version	
+73	crash	PASS	KILL	38	install.sh:384	platform="$1"	
+74	crash	PASS	KILL	39	install.sh:385	arch="$2"	
+75	crash	PASS	KILL	40	install.sh:386	major="$3"	
+76	crash	PASS	KILL	41	install.sh:387	version="$4"	
+77	crash	PASS	KILL	42	install.sh:389	case "${platform}-${arch}" in 	
+78	crash	PASS	KILL	43	install.sh:392	return 0	
+79	crash	PASS	KILL	44	install.sh:485	assert_can_leave_path_alone "$version"	
+80	crash	PASS	KILL	45	install.sh:623	assert_can_leave_path_alone "$version"	
+81	crash	PASS	KILL	46	install.sh:624	modify_path	
+82	crash	PASS	KILL	47	install.sh:584	modify_path	
+83	crash	PASS	KILL	48	install.sh:585	case "$(printf '%s' "${PNPM_NO_MODIFY_PATH:-}" | tr '[:upper:]' '[:lower:]')" in 	
+84	crash	PASS	KILL	49	install.sh:586	return 0	
+85	crash	PASS	KILL	50	install.sh:495	[ "${platform}" = "darwin" ]	
+86	crash	PASS	KILL	51	install.sh:511	[ "${platform}-${arch}${libc_suffix}" = 'linux-arm64-musl' ]	
+87	crash	PASS	KILL	52	install.sh:522	tmp_dir="$(mktemp -d)"	
+88	crash	PASS	KILL	52/1	install.sh:522	mktemp -d	
+89	crash	PASS	KILL	53	install.sh:526	trap "rm -rf '$tmp_dir'" EXIT INT TERM HUP	
+90	crash	PASS	KILL	54	install.sh:528	[ "$major_version" -ge 12 ]	
+91	crash	PASS	KILL	55	install.sh:555	ohai "Downloading pnpm binaries ${version}"	
+92	crash	PASS	KILL	56	install.sh:20	ohai "Downloading pnpm binaries ${version}"	
+93	crash	PASS	KILL	57	install.sh:21	printf "${tty_blue}==>${tty_bold} %s${tty_reset}\\n" "$1"	
+94	crash	PASS	KILL	58	install.sh:556	asset_base="$(asset_basename "$version" "$platform" "$arch" "$libc_suffix")"	
+95	crash	PASS	KILL	58/1	install.sh:556	asset_basename "$version" "$platform" "$arch" "$libc_suffix"	
+96	crash	PASS	KILL	58/2	install.sh:339	asset_basename "$version" "$platform" "$arch" "$libc_suffix"	
+97	crash	PASS	KILL	58/3	install.sh:340	local version platform arch libc_suffix	
+98	crash	PASS	KILL	58/4	install.sh:341	version="$1"	
+99	crash	PASS	KILL	58/5	install.sh:342	platform="$2"	
+100	crash	PASS	KILL	58/6	install.sh:343	arch="$3"	
+101	crash	PASS	KILL	58/7	install.sh:344	libc_suffix="$4"	
+102	crash	PASS	KILL	58/8	install.sh:345	use_legacy_assets "$version"	
+103	crash	PASS	KILL	58/9	install.sh:308	use_legacy_assets "$version"	
+104	crash	PASS	KILL	58/10	install.sh:309	local version="$1"	
+105	crash	PASS	KILL	58/11	install.sh:310	local major	
+106	crash	PASS	KILL	58/12	install.sh:311	major="$(echo "$version" | cut -d. -f1)"	
+107	crash	PASS	KILL	58/12/2	install.sh:311	cut -d. -f1	
+108	crash	PASS	KILL	58/13	install.sh:312	[ "$major" -lt 11 ] 2> /dev/null	
+109	crash	PASS	KILL	58/14	install.sh:313	return 0	
+110	crash	PASS	KILL	58/15	install.sh:346	legacy_asset_basename "$platform" "$arch" "$libc_suffix"	
+111	crash	PASS	KILL	58/16	install.sh:324	legacy_asset_basename "$platform" "$arch" "$libc_suffix"	
+112	crash	PASS	KILL	58/17	install.sh:325	local platform arch libc_suffix	
+113	crash	PASS	KILL	58/18	install.sh:326	platform="$1"	
+114	crash	PASS	KILL	58/19	install.sh:327	arch="$2"	
+115	crash	PASS	KILL	58/20	install.sh:328	libc_suffix="$3"	
+116	crash	PASS	KILL	58/21	install.sh:329	case "${platform}:${libc_suffix}" in 	
+117	crash	PASS	KILL	58/22	install.sh:333	printf 'pnpm-%s-%s%s' "$platform" "$arch" "$libc_suffix"	
+118	crash	PASS	KILL	59	install.sh:557	[ "$major_version" -ge 11 ]	
+119	crash	PASS	KILL	60	install.sh:571	local archive_url	
+120	crash	PASS	KILL	61	install.sh:572	archive_url="https://github.com/pnpm/pnpm/releases/download/v${version}/${asset_base}"	
+121	crash	PASS	KILL	62	install.sh:573	[ "${platform}" = "win32" ]	
+122	crash	PASS	KILL	63	install.sh:576	download "$archive_url" > "$tmp_dir/pnpm"	
+123	crash	PASS	KILL	64	install.sh:36	download "$archive_url" > "$tmp_dir/pnpm"	
+124	crash	PASS	KILL	65	install.sh:37	local file attempt result	
+125	crash	PASS	KILL	66	install.sh:38	file="$(mktemp)"	
+126	crash	PASS	KILL	66/1	install.sh:38	mktemp	
+127	crash	PASS	KILL	67	install.sh:39	attempt=1	
+128	crash	PASS	KILL	68	install.sh:40	:	
+129	crash	PASS	KILL	69	install.sh:41	download_once "$1" "$file"	
+130	crash	PASS	KILL	70	install.sh:65	download_once "$1" "$file"	
+131	crash	PASS	KILL	71	install.sh:66	local code	
+132	crash	PASS	KILL	72	install.sh:67	command -v curl > /dev/null 2>&1	
+133	crash	PASS	KILL	73	install.sh:68	code="$(curl -fsSL --speed-limit 1 --speed-time 30 -w '%{http_code}' -o "$2" "$1")"	
+134	crash	PASS	KILL	74	install.sh:68	return 0	
+135	crash	PASS	KILL	75	install.sh:42	result=$?	
+136	crash	PASS	KILL	76	install.sh:43	[ "$result" -eq 0 ]	
+137	crash	PASS	KILL	77	install.sh:43	break	
+138	crash	PASS	KILL	78	install.sh:52	cat "$file"	
+139	crash	PASS	KILL	79	install.sh:53	result=$?	
+140	crash	PASS	KILL	80	install.sh:54	rm -f "$file"	
+141	crash	PASS	KILL	81	install.sh:55	return "$result"	
+142	crash	PASS	KILL	82	install.sh:577	chmod +x "$tmp_dir/pnpm"	
+143	crash	PASS	KILL	83	install.sh:578	run_setup "$tmp_dir/pnpm" "$version"	
+144	crash	PASS	KILL	84	install.sh:632	run_setup "$tmp_dir/pnpm" "$version"	
+145	crash	PASS	KILL	85	install.sh:633	has_pm_prefix "$2"	
+146	crash	PASS	KILL	86	install.sh:617	has_pm_prefix "$2"	
+147	crash	PASS	KILL	87	install.sh:618	version_at_least "$1" 12.1.0	
+148	crash	PASS	KILL	88	install.sh:594	version_at_least "$1" 12.1.0	
+149	crash	PASS	KILL	89	install.sh:595	set -- "${1%%[-+]*}" "$2" "$1"	
+150	crash	PASS	KILL	90	install.sh:596	[ "$1" = "$2" ]	
+151	crash	PASS	KILL	91	install.sh:600	set -- "${1%%.*}" "$(version_field 2 "$1")" "$(version_field 3 "$1")" "${2%%.*}" "$(version_field 2 "$2")" "$(version_field 3 "$2")"	
+152	crash	PASS	KILL	92	install.sh:602	[ "$1" -ne "$4" ]	
+153	crash	PASS	KILL	94	install.sh:602	return	
+154	crash	PASS	KILL	95	install.sh:618	[ "${1%%.*}" = 11 ]	
+155	crash	PASS	KILL	96	install.sh:636	set -- "$1" setup --force	
+156	crash	PASS	KILL	97	install.sh:638	modify_path	
+157	crash	PASS	KILL	101	install.sh:641	SHELL="$SHELL" "$@"	
+158	crash	PASS	KILL	102	install.sh:814	print_undo_hint	
+159	crash	PASS	KILL	103	install.sh:797	print_undo_hint	
+160	crash	PASS	KILL	104	install.sh:798	modify_path	
+161	crash	PASS	KILL	105	install.sh:584	modify_path	
+162	crash	PASS	KILL	106/2	install.sh:585	tr '[:upper:]' '[:lower:]'	
+163	crash	PASS	KILL	107	install.sh:586	return 0	
+164	crash	PASS	KILL	108	install.sh:802	[ "$(detect_platform)" = 'win32' ]	
+165	crash	PASS	KILL	108/1	install.sh:802	detect_platform	
+166	crash	PASS	KILL	109	install.sh:807	printf '%s\\n' "To uninstall, delete $(pnpm_home_dir) and the lines pnpm setup added to the shell config file named above." "See https://pnpm.io/uninstall"	
+167	crash	PASS	KILL	109/1	install.sh:807	pnpm_home_dir	
+168	crash	PASS	KILL	109/2	install.sh:647	pnpm_home_dir	
+169	crash	PASS	KILL	109/3	install.sh:648	[ -n "${PNPM_HOME:-}" ]	
+170	crash	PASS	KILL	109/4	install.sh:650	[ -n "${XDG_DATA_HOME:-}" ]	
+171	crash	PASS	KILL	109/5	install.sh:651	printf '%s/pnpm' "$XDG_DATA_HOME"	
+172	crash	PASS	KILL	110	install.sh:815	warn_if_pnpm_is_shadowed	
+173	crash	PASS	KILL	111	install.sh:785	warn_if_pnpm_is_shadowed	
+174	crash	PASS	KILL	112	install.sh:786	local pnpm_home	
+175	crash	PASS	KILL	113	install.sh:787	[ "$(detect_platform)" != 'win32' ]	
+176	crash	PASS	KILL	113/1	install.sh:787	detect_platform	
+177	crash	PASS	KILL	113/2	install.sh:280	detect_platform	
+178	crash	PASS	KILL	113/3	install.sh:281	local platform	
+179	crash	PASS	KILL	113/4/2	install.sh:282	tr '[:upper:]' '[:lower:]'	
+180	crash	PASS	KILL	113/5	install.sh:284	case "${platform}" in 	
+181	crash	PASS	KILL	113/7	install.sh:276	is_android	
+182	crash	PASS	KILL	113/8	install.sh:277	[ -e /system/bin/linker64 ]	
+183	crash	PASS	KILL	113/9	install.sh:285	platform="linux"	
+184	crash	PASS	KILL	113/10	install.sh:291	printf '%s' "${platform}"	
+185	crash	PASS	KILL	114	install.sh:788	pnpm_home="$(pnpm_home_dir)"	
+186	crash	PASS	KILL	114/1	install.sh:788	pnpm_home_dir	
+187	crash	PASS	KILL	114/2	install.sh:647	pnpm_home_dir	
+188	crash	PASS	KILL	114/3	install.sh:648	[ -n "${PNPM_HOME:-}" ]	
+189	crash	PASS	KILL	114/4	install.sh:650	[ -n "${XDG_DATA_HOME:-}" ]	
+190	crash	PASS	KILL	114/5	install.sh:651	printf '%s/pnpm' "$XDG_DATA_HOME"	
+191	crash	PASS	KILL	115	install.sh:789	find_shadowing_pnpm "$pnpm_home"	
+192	crash	PASS	KILL	116	install.sh:692	find_shadowing_pnpm "$pnpm_home"	
+193	crash	PASS	KILL	117	install.sh:693	local pnpm_home dir candidate rest	
+194	crash	PASS	KILL	118	install.sh:694	pnpm_home="$1"	
+195	crash	PASS	KILL	119	install.sh:695	SHADOWING_PNPM=''	
+196	crash	PASS	KILL	120	install.sh:696	SHADOWED_BIN_ON_PATH=no	
+197	crash	PASS	KILL	121	install.sh:697	rest="$PATH"	
+198	crash	PASS	KILL	122	install.sh:698	[ -n "$rest" ]	
+199	crash	PASS	KILL	123	install.sh:699	case "$rest" in 	
+200	crash	PASS	KILL	124	install.sh:700	dir="${rest%%:*}"	
+201	crash	PASS	KILL	126	install.sh:703	[ -n "$dir" ]	
+202	crash	PASS	KILL	127	install.sh:704	is_pnpm_home_bin "$dir" "$pnpm_home"	
+203	crash	PASS	KILL	128	install.sh:670	is_pnpm_home_bin "$dir" "$pnpm_home"	
+204	crash	PASS	KILL	129	install.sh:671	local dir pnpm_home	
+205	crash	PASS	KILL	130	install.sh:672	dir="${1%/}"	
+206	crash	PASS	KILL	131	install.sh:673	pnpm_home="${2%/}"	
+207	crash	PASS	KILL	132	install.sh:674	[ "$dir" = "$pnpm_home/bin" ]	
+208	crash	PASS	KILL	134	install.sh:677	dir="$(real_path "$dir")"	
+209	crash	PASS	KILL	134/2	install.sh:663	real_path "$dir"	
+210	crash	PASS	KILL	134/3	install.sh:664	command -p realpath "$1" 2> /dev/null	
+211	crash	PASS	KILL	135	install.sh:678	[ "$dir" = "$(real_path "$pnpm_home/bin")" ]	
+212	crash	PASS	KILL	137	install.sh:709	[ -z "$SHADOWING_PNPM" ]	
+213	crash	PASS	KILL	138	install.sh:710	candidate="$dir/pnpm"	
+214	crash	PASS	KILL	139	install.sh:711	[ -f "$candidate" ]	
+215	crash	PASS	KILL	144	install.sh:700	rest="${rest#*:}"	
+216	crash	PASS	KILL	161	install.sh:699	case "$rest" in 	
+217	crash	PASS	KILL	162	install.sh:701	dir="$rest"	
+218	crash	PASS	KILL	163	install.sh:701	rest=''	
+219	crash	PASS	KILL	164	install.sh:703	[ -n "$dir" ]	
+220	crash	PASS	KILL	165	install.sh:704	is_pnpm_home_bin "$dir" "$pnpm_home"	
+221	crash	PASS	KILL	166	install.sh:670	is_pnpm_home_bin "$dir" "$pnpm_home"	
+222	crash	PASS	KILL	167	install.sh:671	local dir pnpm_home	
+223	crash	PASS	KILL	168	install.sh:672	dir="${1%/}"	
+224	crash	PASS	KILL	169	install.sh:673	pnpm_home="${2%/}"	
+225	crash	PASS	KILL	171	install.sh:674	[ "$dir" = "$pnpm_home" ]	
+226	crash	PASS	KILL	172/1	install.sh:677	real_path "$dir"	
+227	crash	PASS	KILL	174/1	install.sh:678	real_path "$pnpm_home"	
+228	crash	PASS	KILL	174/2	install.sh:663	real_path "$pnpm_home"	
+229	crash	PASS	KILL	174/3	install.sh:664	command -p realpath "$1" 2> /dev/null	
+230	crash	PASS	KILL	175	install.sh:709	[ -z "$SHADOWING_PNPM" ]	
+231	crash	PASS	KILL	176	install.sh:710	candidate="$dir/pnpm"	
+232	crash	PASS	KILL	178	install.sh:711	continue	
+233	crash	PASS	KILL	179	install.sh:698	[ -n "$rest" ]	
+234	crash	PASS	KILL	180	install.sh:718	[ -n "$SHADOWING_PNPM" ]	
+235	crash	PASS	KILL	181	install.sh:789	return 0	
+236	crash	PASS	KILL	183	install.sh:1	return 0	
+237	crash	PASS	KILL	end			
+238	fail	PASS	uname#1	12/4/1	install.sh:282	uname -s	
+239	fail	PASS	tr#1	12/4/2	install.sh:282	tr '[:upper:]' '[:lower:]'	
+240	fail	PASS	uname#2	13/4/1	install.sh:354	uname -m	
+241	fail	PASS	tr#2	13/4/2	install.sh:354	tr '[:upper:]' '[:lower:]'	
+242	fail	PASS	getconf#1	13/8/1	install.sh:367	getconf LONG_BIT	
+243	fail	PASS	getconf#2	14/6	install.sh:263	getconf GNU_LIBC_VERSION > /dev/null 2>&1	
+244	fail	PASS	sed#1	33/2	install.sh:477	sed -E 's/^v//; s/^([0-9]+).*/\\1/'	
+245	fail	PASS	tr#3	48/2	install.sh:585	tr '[:upper:]' '[:lower:]'	
+246	fail	PASS	mktemp#1	52/1	install.sh:522	mktemp -d	
+247	fail	PASS	cut#1	58/12/2	install.sh:311	cut -d. -f1	
+248	fail	PASS	mktemp#2	66/1	install.sh:38	mktemp	
+249	fail	PASS	curl#1	73/1	install.sh:68	curl -fsSL --speed-limit 1 --speed-time 30 -w '%{http_code}' -o "$2" "$1"	
+250	fail	PASS	cat#1	78	install.sh:52	cat "$file"	
+251	fail	PASS	rm#1	80	install.sh:54	rm -f "$file"	
+252	fail	PASS	chmod#1	82	install.sh:577	chmod +x "$tmp_dir/pnpm"	
+253	fail	PASS	tr#5	106/2	install.sh:585	tr '[:upper:]' '[:lower:]'	
+254	fail	PASS	uname#4	113/4/1	install.sh:282	uname -s	
+255	fail	PASS	tr#7	113/4/2	install.sh:282	tr '[:upper:]' '[:lower:]'	

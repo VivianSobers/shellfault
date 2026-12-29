@@ -1,0 +1,12 @@
+meta	script	/home/sfuser/shellfault/tests/realworld/chezmoi/install.sh
+meta	version	0.2.0
+meta	contain	unshare
+line	contain: unshare (not covered: /dev, /home, /mnt, /opt, /proc, /run, /sys)
+line	baseline ok: 172 crash points, 15 external commands
+rows	crash
+line	crash: 173 trials: 173 PASS
+line	skipped: 52 boundaries not first or last on their line, 0 ambiguous
+rows	fail
+line	fail (before): 29 trials: 29 PASS
+line	skipped: 0 calls not first or last of their command on their line, 0 ambiguous
+line	findings: 0

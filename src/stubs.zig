@@ -57,7 +57,7 @@ pub fn list(gpa: Allocator, sc: ?*scenario.Scenario, allow: []const []const u8) 
     return out.toOwnedSlice(gpa);
 }
 
-/// Writes the scenario's stub output, status and Bash files into session/stubs and points the run
+/// Writes the scenario's stub markers, output, status and Bash files into session/stubs and points the run
 /// environment at them.
 pub fn setup(
     gpa: Allocator,
@@ -75,6 +75,11 @@ pub fn setup(
 
     if (sc) |s| {
         for (s.stubs) |st| {
+            // Marks the stub as the scenario's, so the preload defines it even when the command is not
+            // installed (a default stub is defined only for an installed command).
+            const marker = try std.fmt.allocPrint(gpa, "{s}.scenario", .{st.cmd});
+            defer gpa.free(marker);
+            try dir.writeFile(io, .{ .sub_path = marker, .data = "" });
             if (st.stdout) |text| {
                 const name = try std.fmt.allocPrint(gpa, "{s}.stdout", .{st.cmd});
                 defer gpa.free(name);

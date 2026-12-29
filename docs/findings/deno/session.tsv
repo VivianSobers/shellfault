@@ -1,0 +1,12 @@
+meta	script	/home/sfuser/shellfault/tests/realworld/deno/install.sh
+meta	version	0.2.0
+meta	contain	unshare
+line	contain: unshare (not covered: /dev, /home, /mnt, /opt, /proc, /run, /sys)
+line	baseline ok: 30 crash points, 7 external commands
+rows	crash
+line	crash: 31 trials: 31 PASS
+line	skipped: 1 boundary not first or last on their line, 0 ambiguous
+rows	fail
+line	fail (before): 7 trials: 7 PASS
+line	skipped: 0 calls not first or last of their command on their line, 2 ambiguous
+line	findings: 0

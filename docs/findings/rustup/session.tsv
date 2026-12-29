@@ -1,0 +1,12 @@
+meta	script	/home/sfuser/shellfault/tests/realworld/rustup/rustup-init.sh
+meta	version	0.2.0
+meta	contain	unshare
+line	contain: unshare (not covered: /dev, /home, /mnt, /opt, /proc, /run, /sys)
+line	baseline ok: 227 crash points, 6 external commands
+rows	crash
+line	crash: 228 trials: 228 PASS
+line	skipped: 61 boundaries not first or last on their line, 0 ambiguous
+rows	fail
+line	fail (before): 21 trials: 16 PASS, 5 DIVERGED
+line	skipped: 3 calls not first or last of their command on their line, 17 ambiguous
+line	findings: 0 (cases in /home/sfuser/out/rustup/session-20261228T113448Z/cases)
