@@ -7,8 +7,8 @@
 __sf_git_remote() {
   local ws="${HOME%/.sf-home}" path="${1%.git}"
   local src="$ws/.sf-payloads/repos/$path" root="$ws/.sf-remotes" tag
-  [ -d "$root/$path.git" ] && return 0
-  [ -d "$src" ] || return 0
+  [[ -d "$root/$path.git" ]] && return 0
+  [[ -d "$src" ]] || return 0
   command mkdir -p "$root/.work" "$root/${path%/*}"
   command cp -R "$src" "$root/.work/${path##*/}"
   (
@@ -18,9 +18,9 @@ __sf_git_remote() {
     export GIT_AUTHOR_DATE='2026-01-01T00:00:00Z' GIT_COMMITTER_DATE='2026-01-01T00:00:00Z'
     command git init -q . && command git checkout -q -b master &&
       command git add -A && command git commit -q -m fixture || exit 1
-    if [ -f "$src.tags" ]; then
+    if [[ -f "$src.tags" ]]; then
       while read -r tag; do
-        [ -n "$tag" ] && command git tag "$tag"
+        [[ -n "$tag" ]] && command git tag "$tag"
       done < "$src.tags"
     fi
     command git clone -q --bare . "$root/$path.git"
@@ -36,11 +36,11 @@ git() {
     esac
   done
   # A fetch from a remote the script added earlier names the remote, not the URL.
-  if [ -d "$ws/.sf-payloads/repos" ]; then
+  if [[ -d "$ws/.sf-payloads/repos" ]]; then
     local owner repo
     for owner in "$ws/.sf-payloads/repos"/*/; do
       for repo in "$owner"*/; do
-        [ -d "$repo" ] || continue
+        [[ -d "$repo" ]] || continue
         repo="${repo%/}"
         __sf_git_remote "${repo#"$ws/.sf-payloads/repos/"}"
       done

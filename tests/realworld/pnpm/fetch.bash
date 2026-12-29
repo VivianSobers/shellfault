@@ -6,7 +6,7 @@ url="https://raw.githubusercontent.com/pnpm/get/03bd13d9583430df07092e0d7090dbfb
 sum="853da9b9fadf7304e1dfa00a2d642f6311581c4a577fa7885e599c27efd18625"
 dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 curl -fsSL -o "$dir/install.sh.part" "$url"
-if [ "$(sha256sum "$dir/install.sh.part" | cut -d ' ' -f 1)" != "$sum" ]; then
+if [[ "$(sha256sum "$dir/install.sh.part" | cut -d ' ' -f 1)" != "$sum" ]]; then
   rm -f "$dir/install.sh.part"
   echo "fetch.sh: checksum mismatch for $url" >&2
   exit 1

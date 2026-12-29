@@ -5,9 +5,9 @@
 # .sf-payloads. Prints the path of the payload, or fails when no line matches.
 __sf_payload() {
   local ws="${HOME%/.sf-home}" pat file
-  [ -f "$ws/.sf-payloads/urls" ] || return 1
+  [[ -f "$ws/.sf-payloads/urls" ]] || return 1
   while IFS=$'\t' read -r pat file; do
-    [ -n "$pat" ] || continue
+    [[ -n "$pat" ]] || continue
     # shellcheck disable=SC2254
     case "$1" in
       $pat) printf '%s\n' "$ws/.sf-payloads/$file"; return 0 ;;
@@ -19,7 +19,7 @@ __sf_payload() {
 curl() {
   local url="" out="" wfmt="" a skip="" payload
   for a in "$@"; do
-    if [ -n "$skip" ]; then
+    if [[ -n "$skip" ]]; then
       case "$skip" in
         out) out="$a" ;;
         w) wfmt="$a" ;;
@@ -45,12 +45,12 @@ curl() {
     echo "curl: (22) The requested URL returned error: 404" >&2
     return 22
   fi
-  if [ -n "$out" ] && [ "$out" != "-" ]; then
+  if [[ -n "$out" ]] && [[ "$out" != "-" ]]; then
     command cp "$payload" "$out" || return 23
   else
     command cat "$payload"
   fi
-  if [ -n "$wfmt" ]; then
+  if [[ -n "$wfmt" ]]; then
     wfmt="${wfmt//%\{http_code\}/200}"
     wfmt="${wfmt//%\{url_effective\}/$url}"
     printf '%b' "$wfmt"

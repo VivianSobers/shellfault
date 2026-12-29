@@ -4,9 +4,9 @@
 # .sf-payloads. Prints the path of the payload, or fails when no line matches.
 __sf_payload() {
   local ws="${HOME%/.sf-home}" pat file
-  [ -f "$ws/.sf-payloads/urls" ] || return 1
+  [[ -f "$ws/.sf-payloads/urls" ]] || return 1
   while IFS=$'\t' read -r pat file; do
-    [ -n "$pat" ] || continue
+    [[ -n "$pat" ]] || continue
     # shellcheck disable=SC2254
     case "$1" in
       $pat) printf '%s\n' "$ws/.sf-payloads/$file"; return 0 ;;
@@ -18,14 +18,14 @@ __sf_payload() {
 wget() {
   local url="" out="" a skip="" payload
   for a in "$@"; do
-    if [ -n "$skip" ]; then
-      [ "$skip" = out ] && out="$a"
+    if [[ -n "$skip" ]]; then
+      [[ "$skip" = out ]] && out="$a"
       skip=""
       continue
     fi
     case "$a" in
       -O|--output-document) skip=out ;;
-      -qO|-qO-) out="${a#-q}"; out="${out#O}"; [ -z "$out" ] && skip=out ;;
+      -qO|-qO-) out="${a#-q}"; out="${out#O}"; [[ -z "$out" ]] && skip=out ;;
       --output-document=*) out="${a#--output-document=}" ;;
       --header|-U|--user-agent|-T|--timeout|-t|--tries|--ciphers|--secure-protocol) skip=skip ;;
       -*) ;;
@@ -36,7 +36,7 @@ wget() {
     echo "wget: server returned error: HTTP/1.1 404 Not Found" >&2
     return 8
   fi
-  if [ -n "$out" ] && [ "$out" != "-" ]; then
+  if [[ -n "$out" ]] && [[ "$out" != "-" ]]; then
     command cp "$payload" "$out" || return 3
   else
     command cat "$payload"
